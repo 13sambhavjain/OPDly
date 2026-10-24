@@ -1,0 +1,1668 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OPDly API",
+    "version": "0.1.0",
+    "description": ""
+  },
+  "paths": {
+    "/api/auth/me": {
+      "get": {
+        "operationId": "accounts_api_me",
+        "summary": "Me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MeOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "The logged-in user, or null. Also sets the CSRF cookie the web app sends back.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "accounts_api_login_view",
+        "summary": "Login View",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "accounts_api_logout_view",
+        "summary": "Logout View",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/logout-other-devices": {
+      "post": {
+        "operationId": "accounts_api_logout_other_devices",
+        "summary": "Logout Other Devices",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "For a lost phone: end every session of this user except the current one.",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/public/clinics/{slug}": {
+      "get": {
+        "operationId": "queues_api_public_clinic",
+        "summary": "Public Clinic",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicClinicOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/public/clinics/{slug}/join": {
+      "post": {
+        "operationId": "queues_api_public_join",
+        "summary": "Public Join",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/public/tokens/{status_key}": {
+      "get": {
+        "operationId": "queues_api_public_token",
+        "summary": "Public Token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "status_key",
+            "schema": {
+              "title": "Status Key",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTokenOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/api/queue/today": {
+      "get": {
+        "operationId": "queues_api_queue_today",
+        "summary": "Queue Today",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "queue_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Queue Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueTodayOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "queue"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/display": {
+      "get": {
+        "operationId": "queues_api_display",
+        "summary": "Display",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "queue_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Queue Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "For the screen in the clinic: the day's code and who is being called.",
+        "tags": [
+          "queue"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/tokens": {
+      "post": {
+        "operationId": "queues_api_add_walk_in",
+        "summary": "Add Walk In",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "queue_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Queue Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "queue"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalkInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/tokens/{token_id}": {
+      "get": {
+        "operationId": "queues_api_get_token",
+        "summary": "Get Token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A token with the details as entered and, until matched, possible earlier records.",
+        "tags": [
+          "queue"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/tokens/{token_id}/link": {
+      "post": {
+        "operationId": "queues_api_link",
+        "summary": "Link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "queue"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/tokens/{token_id}/new-patient": {
+      "post": {
+        "operationId": "queues_api_new_patient",
+        "summary": "New Patient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "queue"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/tokens/{token_id}/{action}": {
+      "post": {
+        "operationId": "queues_api_token_action",
+        "summary": "Token Action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "schema": {
+              "title": "Token Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "schema": {
+              "enum": [
+                "call",
+                "skip",
+                "miss",
+                "requeue",
+                "cancel"
+              ],
+              "title": "Action",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "call (doctor only), skip, miss, requeue or cancel.",
+        "tags": [
+          "queue"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/patients": {
+      "get": {
+        "operationId": "patients_api_list_patients",
+        "summary": "List Patients",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PatientOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Search by name, phone or patient ID.",
+        "tags": [
+          "patients"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/patients/{patient_id}": {
+      "get": {
+        "operationId": "patients_api_get_patient",
+        "summary": "Get Patient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "patients"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/visits": {
+      "post": {
+        "operationId": "visits_api_start_visit",
+        "summary": "Start Visit",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The doctor takes a patient from the queue.",
+        "tags": [
+          "visits"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartVisitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/visits/{visit_id}": {
+      "get": {
+        "operationId": "visits_api_get_visit",
+        "summary": "Get Visit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "visits"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/visits/{visit_id}/notes": {
+      "put": {
+        "operationId": "visits_api_update_notes",
+        "summary": "Update Notes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "visits"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitNotesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/visits/{visit_id}/finish": {
+      "post": {
+        "operationId": "visits_api_finish_visit",
+        "summary": "Finish Visit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "visits"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClinicOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ],
+        "title": "ClinicOut",
+        "type": "object"
+      },
+      "MeOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "patient",
+              "nurse",
+              "doctor"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "clinic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClinicOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "role",
+          "clinic"
+        ],
+        "title": "MeOut",
+        "type": "object"
+      },
+      "LoginIn": {
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginIn",
+        "type": "object"
+      },
+      "OpdWindowOut": {
+        "properties": {
+          "start": {
+            "format": "time",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "time",
+            "title": "End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "OpdWindowOut",
+        "type": "object"
+      },
+      "PublicClinicOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "hours_today": {
+            "items": {
+              "$ref": "#/components/schemas/OpdWindowOut"
+            },
+            "title": "Hours Today",
+            "type": "array"
+          },
+          "phone_required": {
+            "title": "Phone Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "is_open",
+          "hours_today",
+          "phone_required"
+        ],
+        "title": "PublicClinicOut",
+        "type": "object"
+      },
+      "JoinOut": {
+        "properties": {
+          "status_key": {
+            "title": "Status Key",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "already_joined": {
+            "title": "Already Joined",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status_key",
+          "number",
+          "already_joined"
+        ],
+        "title": "JoinOut",
+        "type": "object"
+      },
+      "JoinIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "dob_approximate": {
+            "default": false,
+            "title": "Dob Approximate",
+            "type": "boolean"
+          },
+          "gender": {
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "place": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Place",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Phone",
+            "type": "string"
+          },
+          "visited_before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visited Before"
+          },
+          "patient_id": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "device_key": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Device Key",
+            "type": "string"
+          },
+          "language": {
+            "default": "en",
+            "enum": [
+              "en",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "date_of_birth",
+          "gender",
+          "code"
+        ],
+        "title": "JoinIn",
+        "type": "object"
+      },
+      "PublicTokenOut": {
+        "properties": {
+          "clinic_name": {
+            "title": "Clinic Name",
+            "type": "string"
+          },
+          "clinic_slug": {
+            "title": "Clinic Slug",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "called",
+              "in_visit",
+              "done",
+              "skipped",
+              "missed",
+              "cancelled",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "ahead": {
+            "title": "Ahead",
+            "type": "integer"
+          },
+          "now_serving": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Now Serving",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clinic_name",
+          "clinic_slug",
+          "number",
+          "status",
+          "date",
+          "ahead",
+          "now_serving"
+        ],
+        "title": "PublicTokenOut",
+        "type": "object"
+      },
+      "PatientOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "clinic_patient_id": {
+            "title": "Clinic Patient Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "dob_approximate": {
+            "title": "Dob Approximate",
+            "type": "boolean"
+          },
+          "age": {
+            "title": "Age",
+            "type": "string"
+          },
+          "gender": {
+            "title": "Gender",
+            "type": "string"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "clinic_patient_id",
+          "name",
+          "date_of_birth",
+          "dob_approximate",
+          "age",
+          "gender",
+          "place",
+          "phone"
+        ],
+        "title": "PatientOut",
+        "type": "object"
+      },
+      "QueueOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "QueueOut",
+        "type": "object"
+      },
+      "QueueTodayOut": {
+        "properties": {
+          "queue": {
+            "$ref": "#/components/schemas/QueueOut"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "session_start": {
+            "format": "date-time",
+            "title": "Session Start",
+            "type": "string"
+          },
+          "join_code": {
+            "title": "Join Code",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/TokenOut"
+            },
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "queue",
+          "date",
+          "session_start",
+          "join_code",
+          "is_open",
+          "tokens"
+        ],
+        "title": "QueueTodayOut",
+        "type": "object"
+      },
+      "TokenOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "called",
+              "in_visit",
+              "done",
+              "skipped",
+              "missed",
+              "cancelled",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "qr",
+              "staff"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "match": {
+            "enum": [
+              "pending",
+              "linked",
+              "new"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "age": {
+            "title": "Age",
+            "type": "string"
+          },
+          "gender": {
+            "title": "Gender",
+            "type": "string"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "visited_before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visited Before"
+          },
+          "patient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PatientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "called_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Called At"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "source",
+          "match",
+          "name",
+          "age",
+          "gender",
+          "place",
+          "visited_before",
+          "patient",
+          "visit_id",
+          "created_at",
+          "called_at"
+        ],
+        "title": "TokenOut",
+        "type": "object"
+      },
+      "DisplayOut": {
+        "properties": {
+          "clinic_name": {
+            "title": "Clinic Name",
+            "type": "string"
+          },
+          "clinic_slug": {
+            "title": "Clinic Slug",
+            "type": "string"
+          },
+          "queue_id": {
+            "title": "Queue Id",
+            "type": "integer"
+          },
+          "join_code": {
+            "title": "Join Code",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "now_calling": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Now Calling",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clinic_name",
+          "clinic_slug",
+          "queue_id",
+          "join_code",
+          "date",
+          "is_open",
+          "now_calling",
+          "waiting"
+        ],
+        "title": "DisplayOut",
+        "type": "object"
+      },
+      "IntakeIn": {
+        "description": "The patient details form, used by the QR form and for walk-ins.",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "dob_approximate": {
+            "default": false,
+            "title": "Dob Approximate",
+            "type": "boolean"
+          },
+          "gender": {
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "place": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Place",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Phone",
+            "type": "string"
+          },
+          "visited_before": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visited Before"
+          },
+          "patient_id": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Patient Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "date_of_birth",
+          "gender"
+        ],
+        "title": "IntakeIn",
+        "type": "object"
+      },
+      "WalkInIn": {
+        "description": "Either an existing patient, or new details that staff then match.",
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id"
+          },
+          "intake": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntakeIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "WalkInIn",
+        "type": "object"
+      },
+      "CandidateOut": {
+        "properties": {
+          "patient": {
+            "$ref": "#/components/schemas/PatientOut"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "patient",
+          "score",
+          "reasons"
+        ],
+        "title": "CandidateOut",
+        "type": "object"
+      },
+      "TokenDetailOut": {
+        "properties": {
+          "token": {
+            "$ref": "#/components/schemas/TokenOut"
+          },
+          "intake": {
+            "additionalProperties": true,
+            "title": "Intake",
+            "type": "object"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "token",
+          "intake",
+          "candidates"
+        ],
+        "title": "TokenDetailOut",
+        "type": "object"
+      },
+      "LinkIn": {
+        "properties": {
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id"
+        ],
+        "title": "LinkIn",
+        "type": "object"
+      },
+      "PastVisitOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "status",
+          "notes"
+        ],
+        "title": "PastVisitOut",
+        "type": "object"
+      },
+      "VisitOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "token_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Number"
+          },
+          "patient": {
+            "$ref": "#/components/schemas/PatientOut"
+          },
+          "past_visits": {
+            "items": {
+              "$ref": "#/components/schemas/PastVisitOut"
+            },
+            "title": "Past Visits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "started_at",
+          "completed_at",
+          "notes",
+          "token_number",
+          "patient",
+          "past_visits"
+        ],
+        "title": "VisitOut",
+        "type": "object"
+      },
+      "StartVisitIn": {
+        "properties": {
+          "token_id": {
+            "title": "Token Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token_id"
+        ],
+        "title": "StartVisitIn",
+        "type": "object"
+      },
+      "VisitNotesIn": {
+        "properties": {
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "VisitNotesIn",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "RoleAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      }
+    }
+  },
+  "servers": []
+}

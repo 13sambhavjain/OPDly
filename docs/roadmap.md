@@ -5,10 +5,27 @@
 | Phase | Goal | Status |
 |---|---|---|
 | 0. Design | Requirements, design decisions, tech stack | done |
-| 1. Prototype | Version 1 [requirements](requirements.md) working end to end, with made-up data | next |
+| 1. Prototype | Version 1 [requirements](requirements.md) working end to end, with made-up data | in progress |
 | 2. Clinic trial | Clinic 1 uses it day to day, and the doctor's feedback drives changes | — |
 | 3. Pre-release | Every item in the checklist below done before real patient data goes in | — |
 | Later | Items below, in an order chosen from feedback | — |
+
+## Phase 1 slices
+
+The prototype is built one slice at a time. Each slice works end to end before the next starts.
+
+| Slice | Covers ([requirements](requirements.md)) | Status |
+|---|---|---|
+| 1. Foundation and queue | Project setup, data model, staff login, QR join (Hindi and English), walk-ins, match checking, queue actions, waiting-room screen, patient status page (§1, §2) | done |
+| 2. Visit screen | Header, special conditions, past records, the six sections, clinic-defined fields (§3) | — |
+| 3. Medicines and dose rules | Drug list, rule format, filled-in doses, trying rules on sample patients, banned-combination warning (§4) | — |
+| 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list (§3, §5) | — |
+| 5. Billing and hand-off | Cost, lock, cash collected, nurse task list (§6, §7) | — |
+| 6. Prescription output | A4 PDF (§8) | — |
+| 7. Live updates | Server-sent events through Redis in place of polling (§1) | — |
+| 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
+| 9. Activity log | DynamoDB (architecture) | — |
+| 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001) | — |
 
 ## Pre-release checklist
 

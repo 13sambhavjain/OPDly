@@ -1,0 +1,27 @@
+import { createBrowserRouter, Navigate } from 'react-router'
+import { StaffLayout } from '@/components/StaffLayout'
+import { DisplayPage } from '@/pages/DisplayPage'
+import { JoinPage } from '@/pages/JoinPage'
+import { LoginPage } from '@/pages/LoginPage'
+import { QueuePage } from '@/pages/QueuePage'
+import { TokenStatusPage } from '@/pages/TokenStatusPage'
+import { VisitPage } from '@/pages/VisitPage'
+
+export const router = createBrowserRouter([
+  // Public: patients open these from the QR code. No login.
+  { path: '/join/:slug', element: <JoinPage /> },
+  { path: '/status/:statusKey', element: <TokenStatusPage /> },
+
+  { path: '/login', element: <LoginPage /> },
+
+  // Staff: everything inside needs a nurse or doctor login.
+  {
+    element: <StaffLayout />,
+    children: [
+      { path: '/', element: <Navigate to="/queue" replace /> },
+      { path: '/queue', element: <QueuePage /> },
+      { path: '/visits/:visitId', element: <VisitPage /> },
+    ],
+  },
+  { element: <StaffLayout bare />, children: [{ path: '/display', element: <DisplayPage /> }] },
+])

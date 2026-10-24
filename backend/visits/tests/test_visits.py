@@ -1,0 +1,83 @@
+import pytest
+
+from conftest import make_patient
+from visits.models import Visit
+
+pytestmark = pytest.mark.usefixtures("opd_time")
+
+
+@pytest.fixture
+def patient(clinic):
+    return make_patient(clinic, 1)
+
+
+@pytest.fixture
+def token_id(nurse_client, patient) -> int:
+    return nurse_client.post_json("/queue/tokens", {"patient_id": patient.pk}).data["id"]
+
+
+def start(client, token_id: int):
+    return client.post_json("/visits", {"token_id": token_id})
+
+
+def test_doctor_starts_a_visit_from_the_queue(doctor_client, token_id, patient):
+    response = start(doctor_client, token_id)
+    assert response.status_code == 201
+    assert response.data["status"] == "in_progress"
+    assert response.data["token_number"] == 1
+    assert response.data["patient"]["clinic_patient_id"] == "P-00001"
+    assert response.data["patient"]["age"] == "36 y"
+
+    tokens = doctor_client.get_json("/queue/today").data["tokens"]
+    assert tokens[0]["status"] == "in_visit"
+    assert tokens[0]["visit_id"] == response.data["id"]
+
+
+def test_nurse_cannot_start_a_visit(nurse_client, token_id):
+    assert start(nurse_client, token_id).status_code == 403
+
+
+def test_unmatched_patient_must_be_matched_first(doctor_client, nurse_client):
+    from conftest import intake
+
+    tid = nurse_client.post_json("/queue/tokens", {"intake": intake()}).data["id"]
+    response = start(doctor_client, tid)
+    assert response.status_code == 409
+    assert "Match" in response.data["detail"]
+
+
+def test_cannot_start_twice(doctor_client, token_id):
+    start(doctor_client, token_id)
+    assert start(doctor_client, token_id).status_code == 409
+
+
+def test_finish_visit_marks_token_done(doctor_client, token_id):
+    visit_id = start(doctor_client, token_id).data["id"]
+    response = doctor_client.post_json(f"/visits/{visit_id}/finish")
+    assert response.status_code == 200
+    assert response.data["status"] == "completed"
+    assert doctor_client.get_json("/queue/today").data["tokens"][0]["status"] == "done"
+    assert doctor_client.post_json(f"/visits/{visit_id}/finish").status_code == 409
+
+
+def test_notes_until_finished(doctor_client, nurse_client, token_id):
+    visit_id = start(doctor_client, token_id).data["id"]
+    body = {"notes": "Fever 3 days"}
+    assert nurse_client.put_json(f"/visits/{visit_id}/notes", body).status_code == 403
+    assert doctor_client.put_json(f"/visits/{visit_id}/notes", body).data["notes"] == "Fever 3 days"
+    doctor_client.post_json(f"/visits/{visit_id}/finish")
+    assert doctor_client.put_json(f"/visits/{visit_id}/notes", body).status_code == 409
+
+
+def test_past_visits_load_for_returning_patients(doctor_client, clinic, patient, token_id, doctor):
+    earlier = Visit.objects.create(
+        clinic=clinic, patient=patient, doctor=doctor, status="completed", notes="Cough"
+    )
+    response = start(doctor_client, token_id)
+    assert [v["id"] for v in response.data["past_visits"]] == [earlier.pk]
+    assert response.data["past_visits"][0]["notes"] == "Cough"
+
+
+def test_nurse_can_read_a_visit(doctor_client, nurse_client, token_id):
+    visit_id = start(doctor_client, token_id).data["id"]
+    assert nurse_client.get_json(f"/visits/{visit_id}").status_code == 200

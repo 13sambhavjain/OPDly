@@ -11,9 +11,13 @@ sh scripts/bootstrap-env.sh
 ```
 This downloads micromamba and installs Node.js 24, PostgreSQL 17, Redis, uv and Python 3.14.7 into `./env`. It then creates the local database (role and database `opdly`) and starts PostgreSQL and Redis. It is safe to re-run.
 
-Then copy the local settings:
+Then copy the local settings, and install the Python and web dependencies:
 ```sh
 cp .env.example .env
+source scripts/env.sh
+uv sync
+(cd web && npm install)
+(cd backend && python manage.py migrate)
 ```
 
 ## In every new terminal
@@ -31,7 +35,57 @@ sh scripts/services.sh stop
 - **PostgreSQL:** data is kept in `env/data/postgres`.
 - **Redis:** nothing is saved to disk, because it only holds short-lived state.
 
-## What lives where
+## Running the app
+Two processes, each in its own terminal (after `source scripts/env.sh`):
+```sh
+cd backend && python manage.py runserver    # API and admin on localhost:8000
+cd web && npm run dev                       # web app on localhost:5173
+```
+Open http://localhost:5173. The web dev server forwards `/api`, `/admin` and `/static` to the backend, so the browser sees one origin and the session and CSRF cookies work as they will in production.
+
+## Demo data
+```sh
+cd backend && python manage.py seed_demo           # first time
+cd backend && python manage.py seed_demo --reset   # start again
+```
+This creates "Demo Clinic" with 30 made-up patients, past visits and three tokens in today's queue. The command prints the demo logins (a doctor, a nurse, a shared nurse device, and an admin for `/admin`). Its OPD hours run 07:00–23:00 every day so the QR form is open whenever you try it. The patient form is at `/join/demo`, and the waiting-room screen is at `/display`.
+
+Never load real patient data into a development database.
+
+## Tests and checks
+```sh
+cd backend && pytest        # backend tests, against a throwaway PostgreSQL database
+ruff check backend && ruff format --check backend
+cd web && npm run build     # type check and production build
+cd web && npm run lint
+```
+The backend tests call the API over HTTP, the way the web app does, rather than calling functions inside a module. A module can be rewritten from scratch and checked against the same tests.
+
+## API types
+The web app's request and response types are generated from the backend's OpenAPI schema. After changing an endpoint or schema in the backend, regenerate them:
+```sh
+cd web && npm run api:types
+```
+This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit both. A type error in the web app after regenerating means the front end and the API disagree.
+
+## Code layout
+
+| Path | Contents |
+|---|---|
+| `backend/config` | Django settings, URLs, and the API entry point (`api.py`) |
+| `backend/clinics` | Clinic, place hierarchy, clinic settings and their defaults, the demo seed command |
+| `backend/accounts` | Staff logins, roles, who may call which endpoint |
+| `backend/patients` | Patient records, patient IDs, search and match suggestions |
+| `backend/queues` | Queues, the day's join code, tokens, the public form and status page |
+| `backend/visits` | Visits |
+| `web/src/pages` | One file per screen |
+| `web/src/components` | Shared pieces; `components/ui` holds the shadcn/ui components |
+| `web/src/lib` | Login, queue data, text in Hindi and English, formatting |
+| `web/src/api` | The API client and the generated types |
+
+In each backend app, `models.py` holds the tables, `services.py` the rules, `schemas.py` the request and response shapes, `api.py` the endpoints, and `tests/` the tests. Small apps keep their shapes in `api.py`.
+
+## What lives in `./env`
 
 | Path | Contents |
 |---|---|
