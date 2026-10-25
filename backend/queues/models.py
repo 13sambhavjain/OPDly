@@ -24,9 +24,17 @@ class Queue(ClinicScoped):
 class QueueDay(ClinicScoped):
     """One calendar day of a queue, with the code patients need to join that day."""
 
+    class Joining(models.TextChoices):
+        AUTO = "auto", "Follows OPD hours"
+        OPEN = "open", "Open"
+        CLOSED = "closed", "Closed"
+
     queue = models.ForeignKey(Queue, on_delete=models.CASCADE, related_name="days")
     date = models.DateField()
     join_code = models.CharField(max_length=8)
+    # Staff can open or close the QR form by hand. It goes back to following
+    # the OPD hours the next day, because each day has its own row.
+    joining = models.CharField(max_length=8, choices=Joining.choices, default=Joining.AUTO)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["queue", "date"], name="unique_queue_day")]

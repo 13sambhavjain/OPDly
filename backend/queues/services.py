@@ -7,7 +7,8 @@ from datetime import date, datetime
 from django.db.models import Max
 from django.utils import timezone
 
-from accounts.models import Role, User
+from accounts.models import User
+from accounts.permissions import Action, can
 from clinics.models import Clinic
 from clinics.settings_schema import WEEKDAYS, OpdWindow, QueueSettings
 from patients.models import Patient
@@ -100,6 +101,22 @@ def current_state(queue: Queue) -> QueueState:
     )
 
 
+def joining_open(state: QueueState) -> bool:
+    """Whether the QR form takes patients now: the day's manual setting, else the hours."""
+    if state.day.joining == QueueDay.Joining.AUTO:
+        return is_open(state.settings, state.now_local)
+    return state.day.joining == QueueDay.Joining.OPEN
+
+
+def set_joining(user: User, queue: Queue, mode: str) -> QueueState:
+    if not can(user, "open_close_joining"):
+        raise QueueError(403, "You don't have permission to open or close joining.")
+    state = current_state(queue)
+    state.day.joining = mode
+    state.day.save(update_fields=["joining"])
+    return state
+
+
 def create_token(
     state: QueueState,
     *,
@@ -137,7 +154,7 @@ def _same_name(a: str, b: str) -> bool:
 def join_by_qr(queue: Queue, *, code: str, intake: dict, device_key: str) -> tuple[Token, bool]:
     """Add a patient from the public form. Returns the token and whether it is new."""
     state = current_state(queue)
-    if not is_open(state.settings, state.now_local):
+    if not joining_open(state):
         raise QueueError(403, "The clinic is not taking patients right now.")
     if code.strip() != state.day.join_code:
         raise QueueError(400, "That code is not right. Check today's code on the clinic screen.")
@@ -163,7 +180,7 @@ def join_by_qr(queue: Queue, *, code: str, intake: dict, device_key: str) -> tup
 
 def add_walk_in(queue: Queue, user: User, *, intake: dict, patient: Patient | None) -> Token:
     state = current_state(queue)
-    if state.settings.walk_ins_only_in_opd_hours and not is_open(state.settings, state.now_local):
+    if state.settings.walk_ins_only_in_opd_hours and not joining_open(state):
         raise QueueError(403, "Walk-ins can only be added during OPD hours.")
     if patient is not None:
         active = Token.objects.filter(
@@ -176,13 +193,14 @@ def add_walk_in(queue: Queue, user: User, *, intake: dict, patient: Patient | No
     )
 
 
-# action: (statuses it can start from, resulting status, lowest role allowed)
-TRANSITIONS: dict[str, tuple[set[str], str, Role]] = {
-    "call": ({S.WAITING, S.CALLED, S.SKIPPED, S.MISSED}, S.CALLED, Role.DOCTOR),
-    "skip": ({S.WAITING, S.CALLED}, S.SKIPPED, Role.NURSE),
-    "miss": ({S.CALLED}, S.MISSED, Role.NURSE),
-    "requeue": ({S.SKIPPED, S.MISSED}, S.WAITING, Role.NURSE),
-    "cancel": ({S.WAITING, S.CALLED, S.SKIPPED, S.MISSED}, S.CANCELLED, Role.NURSE),
+# action: (statuses it can start from, resulting status, clinic permission
+# needed; None means any staff member)
+TRANSITIONS: dict[str, tuple[set[str], str, Action | None]] = {
+    "call": ({S.WAITING, S.CALLED, S.SKIPPED, S.MISSED}, S.CALLED, "call_patient"),
+    "skip": ({S.WAITING, S.CALLED}, S.SKIPPED, None),
+    "miss": ({S.CALLED}, S.MISSED, None),
+    "requeue": ({S.SKIPPED, S.MISSED}, S.WAITING, None),
+    "cancel": ({S.WAITING, S.CALLED, S.SKIPPED, S.MISSED}, S.CANCELLED, None),
 }
 
 
@@ -196,9 +214,9 @@ def locked_token(clinic: Clinic, token_id: int) -> Token:
 
 
 def apply_action(user: User, token_id: int, action: str) -> Token:
-    allowed_from, result, min_role = TRANSITIONS[action]
-    if not user.has_role(min_role):
-        raise QueueError(403, f"Only a {min_role.label.lower()} can do this.")
+    allowed_from, result, permission = TRANSITIONS[action]
+    if permission and not can(user, permission):
+        raise QueueError(403, "You don't have permission to do this.")
     token = locked_token(user.clinic, token_id)
     if token.status not in allowed_from:
         raise QueueError(409, f"Token #{token.number} is {token.get_status_display().lower()}.")

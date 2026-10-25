@@ -269,6 +269,61 @@
         ]
       }
     },
+    "/api/queue/joining": {
+      "put": {
+        "operationId": "queues_api_set_joining",
+        "summary": "Set Joining",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "queue_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Queue Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueTodayOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Open or close the QR form by hand for today, or go back to following the hours.",
+        "tags": [
+          "queue"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoiningIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/queue/display": {
       "get": {
         "operationId": "queues_api_display",
@@ -641,7 +696,7 @@
             }
           }
         },
-        "description": "The doctor takes a patient from the queue.",
+        "description": "Take a patient from the queue: the doctor, or a nurse if the clinic allows it.",
         "tags": [
           "visits"
         ],
@@ -1084,6 +1139,30 @@
         "title": "PublicTokenOut",
         "type": "object"
       },
+      "AllowedOut": {
+        "description": "What the logged-in user may do here, given the clinic's permission settings.",
+        "properties": {
+          "call_patient": {
+            "title": "Call Patient",
+            "type": "boolean"
+          },
+          "start_visit": {
+            "title": "Start Visit",
+            "type": "boolean"
+          },
+          "open_close_joining": {
+            "title": "Open Close Joining",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "call_patient",
+          "start_visit",
+          "open_close_joining"
+        ],
+        "title": "AllowedOut",
+        "type": "object"
+      },
       "PatientOut": {
         "properties": {
           "id": {
@@ -1179,6 +1258,22 @@
             "title": "Is Open",
             "type": "boolean"
           },
+          "joining": {
+            "enum": [
+              "auto",
+              "open",
+              "closed"
+            ],
+            "title": "Joining",
+            "type": "string"
+          },
+          "within_hours": {
+            "title": "Within Hours",
+            "type": "boolean"
+          },
+          "allowed": {
+            "$ref": "#/components/schemas/AllowedOut"
+          },
           "tokens": {
             "items": {
               "$ref": "#/components/schemas/TokenOut"
@@ -1193,6 +1288,9 @@
           "session_start",
           "join_code",
           "is_open",
+          "joining",
+          "within_hours",
+          "allowed",
           "tokens"
         ],
         "title": "QueueTodayOut",
@@ -1322,6 +1420,24 @@
           "called_at"
         ],
         "title": "TokenOut",
+        "type": "object"
+      },
+      "JoiningIn": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "auto",
+              "open",
+              "closed"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "JoiningIn",
         "type": "object"
       },
       "DisplayOut": {

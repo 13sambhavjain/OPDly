@@ -1,6 +1,8 @@
 import { Ellipsis, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import type { Schemas } from '@/api/client'
+import { JoiningControl } from '@/components/JoiningControl'
 import { MatchDialog } from '@/components/MatchDialog'
 import { WalkInDialog } from '@/components/WalkInDialog'
 import { Badge } from '@/components/ui/badge'
@@ -12,18 +14,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { atLeast, useMe } from '@/lib/auth'
 import { formatClock, formatDate, genderShort } from '@/lib/format'
 import { type Token, useQueueToday, useStartVisit, useTokenAction } from '@/lib/queue'
 import { cn } from '@/lib/utils'
 
 export function QueuePage() {
-  const { data: me } = useMe()
   const queue = useQueueToday()
   const [matching, setMatching] = useState<number | null>(null)
   const [addingWalkIn, setAddingWalkIn] = useState(false)
 
-  if (!queue.data || !me) return <p className="text-muted-foreground">Loading queue…</p>
+  if (!queue.data) return <p className="text-muted-foreground">Loading queue…</p>
 
   const { tokens } = queue.data
   const by = (...statuses: Token['status'][]) => tokens.filter((t) => statuses.includes(t.status))
@@ -32,13 +32,13 @@ export function QueuePage() {
   const withDoctor = by('in_visit')
   const setAside = by('skipped', 'missed')
   const finished = by('done', 'cancelled', 'expired')
-  const isDoctor = atLeast(me.role, 'doctor')
+  const { allowed } = queue.data
 
   const row = (token: Token) => (
     <TokenRow
       key={token.id}
       token={token}
-      isDoctor={isDoctor}
+      allowed={allowed}
       onCheckRecord={() => setMatching(token.id)}
     />
   )
@@ -52,9 +52,7 @@ export function QueuePage() {
             {queue.data.queue.name} · {formatDate(queue.data.date)}
           </p>
         </div>
-        <Badge variant={queue.data.is_open ? 'default' : 'secondary'}>
-          {queue.data.is_open ? 'Open for QR joining' : 'Closed for QR joining'}
-        </Badge>
+        <JoiningControl today={queue.data} />
         <span className="text-sm text-muted-foreground">
           Today's code{' '}
           <span className="font-mono text-base font-semibold text-foreground">
@@ -117,11 +115,11 @@ function Section({ title, count, children }: { title: string; count: number; chi
 
 function TokenRow({
   token,
-  isDoctor,
+  allowed,
   onCheckRecord,
 }: {
   token: Token
-  isDoctor: boolean
+  allowed: Schemas['AllowedOut']
   onCheckRecord: () => void
 }) {
   const navigate = useNavigate()
@@ -170,7 +168,7 @@ function TokenRow({
             Check record
           </Button>
         )}
-        {status === 'waiting' && isDoctor && (
+        {status === 'waiting' && allowed.call_patient && (
           <Button size="sm" variant="outline" disabled={busy} onClick={() => act('call')}>
             Call
           </Button>
@@ -185,7 +183,7 @@ function TokenRow({
             Back to queue
           </Button>
         )}
-        {isDoctor && ['waiting', 'called', 'skipped', 'missed'].includes(status) && (
+        {allowed.start_visit && ['waiting', 'called', 'skipped', 'missed'].includes(status) && (
           <Button size="sm" disabled={busy} onClick={start}>
             Start visit
           </Button>

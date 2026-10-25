@@ -13,6 +13,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 ## Roles
 
 - Three roles: **patient < nurse < doctor**. A higher role can do everything a lower role can, but not the other way round.
+- A clinic can choose the lowest role allowed to call a patient, start a visit, or open and close QR joining. See [D-0008](decisions/0008-clinic-permissions.md).
 - Login in version 1 is described in [D-0003](decisions/0003-login-v1.md).
 
 ## 1. Queue
@@ -21,9 +22,12 @@ This document is the source of truth for what version 1 does. The reasons behind
 - Tokens are unique and sequential. The queue resets daily or at times the clinic sets.
 - Tokens that were skipped or missed are handled explicitly.
 - Tokens expire, so the same person can't join twice.
-- Joining is only open during OPD hours.
+- Joining by QR is only open during OPD hours. Staff can open or close it by hand for the day, for example when the doctor is late; the next day it follows the OPD hours again.
+- Staff can add walk-ins at any time. A clinic can limit walk-ins to OPD hours too.
+- If a phone that already joined sends the same name again in the same session, the patient gets the same token back. Different names from one phone are allowed, so a parent can register several children.
 - The QR code is shown on a screen in the clinic and changes daily, with the day's code built in. A patient can also type the code by hand.
 - The doctor sees the queue with basic details and chooses who goes next. The doctor can optionally notify the patient, through a live status page on the patient's phone or a notification, or simply call the name.
+- The status page link shows only the token number, because links get forwarded. The patient's name appears only on the phone that filled in the form, read from that phone and never sent by the server, so a parent who registered several children can tell their tokens apart.
 - Every queue rule above is a clinic setting.
 
 ## 2. Patient details and matching
@@ -38,6 +42,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 - **Header:** name, age (calculated from date of birth), gender and ID.
 - **Special conditions** are picked from the clinic's list. For example, pregnancy records the last-period date and shows weeks and due date.
+- **Family history:** conditions such as diabetes or hypertension in a parent, sibling or child, recorded with the relation.
 - For returning patients, **past records load automatically**.
 - The screen then has these sections:
   - symptoms

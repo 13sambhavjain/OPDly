@@ -146,6 +146,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/joining": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Joining
+         * @description Open or close the QR form by hand for today, or go back to following the hours.
+         */
+        put: operations["queues_api_set_joining"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/display": {
         parameters: {
             query?: never;
@@ -305,7 +325,7 @@ export interface paths {
         put?: never;
         /**
          * Start Visit
-         * @description The doctor takes a patient from the queue.
+         * @description Take a patient from the queue: the doctor, or a nurse if the clinic allows it.
          */
         post: operations["visits_api_start_visit"];
         delete?: never;
@@ -504,6 +524,18 @@ export interface components {
             /** Now Serving */
             now_serving: number[];
         };
+        /**
+         * AllowedOut
+         * @description What the logged-in user may do here, given the clinic's permission settings.
+         */
+        AllowedOut: {
+            /** Call Patient */
+            call_patient: boolean;
+            /** Start Visit */
+            start_visit: boolean;
+            /** Open Close Joining */
+            open_close_joining: boolean;
+        };
         /** PatientOut */
         PatientOut: {
             /** Id */
@@ -552,6 +584,14 @@ export interface components {
             join_code: string;
             /** Is Open */
             is_open: boolean;
+            /**
+             * Joining
+             * @enum {string}
+             */
+            joining: "auto" | "open" | "closed";
+            /** Within Hours */
+            within_hours: boolean;
+            allowed: components["schemas"]["AllowedOut"];
             /** Tokens */
             tokens: components["schemas"]["TokenOut"][];
         };
@@ -596,6 +636,14 @@ export interface components {
             created_at: string;
             /** Called At */
             called_at: string | null;
+        };
+        /** JoiningIn */
+        JoiningIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "auto" | "open" | "closed";
         };
         /** DisplayOut */
         DisplayOut: {
@@ -914,6 +962,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueTodayOut"];
+                };
+            };
+        };
+    };
+    queues_api_set_joining: {
+        parameters: {
+            query?: {
+                queue_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoiningIn"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

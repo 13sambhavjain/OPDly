@@ -17,7 +17,11 @@ class Visit(ClinicScoped):
     token = models.OneToOneField(
         Token, on_delete=models.PROTECT, null=True, blank=True, related_name="visit"
     )
+    # Empty until a doctor works on the visit, when a nurse started it (D-0008).
     doctor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    started_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.IN_PROGRESS)

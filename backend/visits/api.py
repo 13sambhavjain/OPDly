@@ -6,6 +6,8 @@ from django.utils import timezone
 from ninja import Router, Schema, Status
 from ninja.errors import HttpError
 
+from accounts.models import Role
+from accounts.permissions import can
 from accounts.security import doctor_auth, nurse_auth
 from patients.schemas import PatientOut, patient_out
 from queues import services as queue_services
@@ -72,10 +74,12 @@ def _visit(request: HttpRequest, visit_id: int) -> Visit:
     )
 
 
-@router.post("", response={201: VisitOut}, auth=doctor_auth)
+@router.post("", response={201: VisitOut})
 def start_visit(request: HttpRequest, data: StartVisitIn):
-    """The doctor takes a patient from the queue."""
+    """Take a patient from the queue: the doctor, or a nurse if the clinic allows it."""
     user = request.auth
+    if not can(user, "start_visit"):
+        raise HttpError(403, "You don't have permission to start a visit.")
     try:
         token = queue_services.locked_token(user.clinic, data.token_id)
     except queue_services.QueueError as exc:
@@ -89,7 +93,11 @@ def start_visit(request: HttpRequest, data: StartVisitIn):
     token.called_at = token.called_at or timezone.now()
     token.save()
     visit = Visit.objects.create(
-        clinic=user.clinic, patient=token.patient, token=token, doctor=user
+        clinic=user.clinic,
+        patient=token.patient,
+        token=token,
+        doctor=user if user.has_role(Role.DOCTOR) else None,
+        started_by=user,
     )
     return Status(201, visit_out(visit))
 
@@ -105,7 +113,8 @@ def update_notes(request: HttpRequest, visit_id: int, data: VisitNotesIn):
     if visit.status != Visit.Status.IN_PROGRESS:
         raise HttpError(409, "This visit is finished.")
     visit.notes = data.notes
-    visit.save(update_fields=["notes"])
+    visit.doctor = visit.doctor or request.auth
+    visit.save(update_fields=["notes", "doctor"])
     return visit_out(visit)
 
 
@@ -116,7 +125,8 @@ def finish_visit(request: HttpRequest, visit_id: int):
         raise HttpError(409, "This visit is already finished.")
     visit.status = Visit.Status.COMPLETED
     visit.completed_at = timezone.now()
-    visit.save(update_fields=["status", "completed_at"])
+    visit.doctor = visit.doctor or request.auth
+    visit.save(update_fields=["status", "completed_at", "doctor"])
     if visit.token:
         visit.token.status = Token.Status.DONE
         visit.token.save(update_fields=["status", "updated_at"])

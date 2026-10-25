@@ -174,3 +174,65 @@ def test_clinics_cannot_see_each_others_queues(anon, queue):
     tid = Token.objects.get(queue=queue).pk
     assert outsider.get_json(f"/queue/tokens/{tid}").status_code == 404
     assert outsider.post_json(f"/queue/tokens/{tid}/call").status_code == 404
+
+
+def allow_nurses(clinic, *actions):
+    clinic.settings = {"permissions": {action: "nurse" for action in actions}}
+    clinic.save()
+
+
+def test_clinic_can_let_nurses_call(nurse_client, anon, clinic, queue):
+    join(anon, queue)
+    tid = token_id(nurse_client, 1)
+    assert nurse_client.get_json("/queue/today").data["allowed"]["call_patient"] is False
+
+    allow_nurses(clinic, "call_patient")
+    assert nurse_client.get_json("/queue/today").data["allowed"]["call_patient"] is True
+    assert nurse_client.post_json(f"/queue/tokens/{tid}/call").data["status"] == "called"
+
+
+class TestJoiningOverride:
+    def test_staff_close_joining_during_hours(self, nurse_client, anon, queue):
+        response = nurse_client.put_json("/queue/joining", {"mode": "closed"})
+        assert response.status_code == 200
+        assert response.data["joining"] == "closed"
+        assert response.data["is_open"] is False
+        assert response.data["within_hours"] is True
+        assert anon.get_json("/public/clinics/test").data["is_open"] is False
+        body = {**intake(), "code": current_state(queue).day.join_code}
+        assert anon.post_json("/public/clinics/test/join", body).status_code == 403
+
+    def test_staff_open_joining_outside_hours(self, nurse_client, anon, queue, travel):
+        from datetime import datetime
+
+        from conftest import IST
+
+        travel(datetime(2026, 10, 26, 14, 30, tzinfo=IST))
+        assert nurse_client.get_json("/queue/today").data["is_open"] is False
+        nurse_client.put_json("/queue/joining", {"mode": "open"})
+        assert nurse_client.get_json("/queue/display").data["is_open"] is True
+        assert join(anon, queue)["number"] == 1
+
+    def test_back_to_auto_and_resets_next_day(self, nurse_client, travel):
+        from datetime import datetime
+
+        from conftest import IST
+
+        nurse_client.put_json("/queue/joining", {"mode": "closed"})
+        auto = nurse_client.put_json("/queue/joining", {"mode": "auto"}).data
+        assert (auto["joining"], auto["is_open"]) == ("auto", True)
+
+        nurse_client.put_json("/queue/joining", {"mode": "closed"})
+        travel(datetime(2026, 10, 27, 10, 0, tzinfo=IST))
+        next_day = nurse_client.get_json("/queue/today").data
+        assert (next_day["joining"], next_day["is_open"]) == ("auto", True)
+
+    def test_clinic_can_limit_it_to_the_doctor(self, nurse_client, doctor_client, clinic):
+        clinic.settings = {"permissions": {"open_close_joining": "doctor"}}
+        clinic.save()
+        assert nurse_client.get_json("/queue/today").data["allowed"]["open_close_joining"] is False
+        assert nurse_client.put_json("/queue/joining", {"mode": "closed"}).status_code == 403
+        assert doctor_client.put_json("/queue/joining", {"mode": "closed"}).status_code == 200
+
+    def test_unknown_mode(self, nurse_client, clinic):
+        assert nurse_client.put_json("/queue/joining", {"mode": "maybe"}).status_code == 422

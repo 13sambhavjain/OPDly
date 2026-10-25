@@ -28,5 +28,6 @@ All of these follow [D-0004](decisions/0004-automatic-assistance-scope.md): sugg
 - **The SNOMED CT India Drug Extension** as a long-term drug list. It is free in India under the NRCeS licence.
 
 ## Other
+- **Linking relatives' records:** staff mark patient records as family (with the relation), so family history can come from the relatives' own records. A shared phone doesn't prove two people are related, so staff make the links, never OPDly. A patient's printed copy never includes a relative's details.
 - The patient's live status page could play a sound when their turn is near.
 - Printing the patient ID as a QR card at the first visit.

@@ -4,6 +4,7 @@ import { api, unwrap, type Schemas } from '@/api/client'
 
 export type Token = Schemas['TokenOut']
 export type TokenAction = 'call' | 'skip' | 'miss' | 'requeue' | 'cancel'
+export type JoiningMode = Schemas['JoiningIn']['mode']
 
 // Live updates arrive by polling for now; server-sent events replace this later.
 const POLL_MS = 5000
@@ -77,6 +78,12 @@ export function useNewPatient() {
 export function useAddWalkIn() {
   return useQueueMutation((body: Schemas['WalkInIn']) =>
     unwrap(api.POST('/api/queue/tokens', { body })),
+  )
+}
+
+export function useSetJoining() {
+  return useQueueMutation((mode: JoiningMode) =>
+    unwrap(api.PUT('/api/queue/joining', { body: { mode } })),
   )
 }
 

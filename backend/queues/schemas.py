@@ -114,13 +114,33 @@ class QueueOut(Schema):
     name: str
 
 
+JoiningMode = Literal["auto", "open", "closed"]
+
+
+class AllowedOut(Schema):
+    """What the logged-in user may do here, given the clinic's permission settings."""
+
+    call_patient: bool
+    start_visit: bool
+    open_close_joining: bool
+
+
 class QueueTodayOut(Schema):
     queue: QueueOut
     date: date
     session_start: datetime
     join_code: str
+    # Whether the QR form takes patients now, and why: the day's manual
+    # setting, or (in auto) whether it is within OPD hours.
     is_open: bool
+    joining: JoiningMode
+    within_hours: bool
+    allowed: AllowedOut
     tokens: list[TokenOut]
+
+
+class JoiningIn(Schema):
+    mode: JoiningMode
 
 
 class CandidateOut(Schema):

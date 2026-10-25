@@ -7,6 +7,7 @@ from ninja import Router, Status
 from ninja.errors import HttpError
 from ninja.throttling import AnonRateThrottle
 
+from accounts.permissions import allowed_actions
 from accounts.security import nurse_auth
 from clinics.models import Clinic
 from patients.models import Patient
@@ -16,9 +17,11 @@ from patients.services import MatchQuery, age_display, find_candidates
 from . import services
 from .models import Token
 from .schemas import (
+    AllowedOut,
     CandidateOut,
     DisplayOut,
     JoinIn,
+    JoiningIn,
     JoinOut,
     LinkIn,
     OpdWindowOut,
@@ -105,14 +108,13 @@ def _public_clinic(slug: str) -> Clinic:
 @public_router.get("/clinics/{slug}", response=PublicClinicOut)
 def public_clinic(request: HttpRequest, slug: str):
     clinic = _public_clinic(slug)
-    clinic_settings = clinic.get_settings()
-    now = clinic.local_now()
-    windows = services.windows_on(clinic_settings.queue, now.date())
+    state = services.current_state(services.default_queue(clinic))
+    windows = services.windows_on(state.settings, state.now_local.date())
     return PublicClinicOut(
         name=clinic.name,
-        is_open=services.is_open(clinic_settings.queue, now),
+        is_open=services.joining_open(state),
         hours_today=[OpdWindowOut(start=w.start, end=w.end) for w in windows],
-        phone_required=clinic_settings.patient_form.phone_required,
+        phone_required=clinic.get_settings().patient_form.phone_required,
     )
 
 
@@ -185,9 +187,20 @@ def queue_today(request: HttpRequest, queue_id: int | None = None):
         date=today,
         session_start=state.session_start,
         join_code=state.day.join_code,
-        is_open=services.is_open(state.settings, state.now_local),
+        is_open=services.joining_open(state),
+        joining=state.day.joining,
+        within_hours=services.is_open(state.settings, state.now_local),
+        allowed=AllowedOut(**allowed_actions(request.auth)),
         tokens=[token_out(t, today) for t in tokens],
     )
+
+
+@router.put("/joining", response=QueueTodayOut)
+def set_joining(request: HttpRequest, data: JoiningIn, queue_id: int | None = None):
+    """Open or close the QR form by hand for today, or go back to following the hours."""
+    queue = services.get_queue(request.auth.clinic, queue_id)
+    services.set_joining(request.auth, queue, data.mode)
+    return queue_today(request, queue_id)
 
 
 @router.get("/display", response=DisplayOut)
@@ -203,7 +216,7 @@ def display(request: HttpRequest, queue_id: int | None = None):
         queue_id=queue.pk,
         join_code=state.day.join_code,
         date=state.now_local.date(),
-        is_open=services.is_open(state.settings, state.now_local),
+        is_open=services.joining_open(state),
         now_calling=list(
             session.filter(status=S.CALLED).order_by("-called_at").values_list("number", flat=True)
         ),

@@ -81,3 +81,18 @@ def test_past_visits_load_for_returning_patients(doctor_client, clinic, patient,
 def test_nurse_can_read_a_visit(doctor_client, nurse_client, token_id):
     visit_id = start(doctor_client, token_id).data["id"]
     assert nurse_client.get_json(f"/visits/{visit_id}").status_code == 200
+
+
+def test_clinic_can_let_nurses_start_visits(nurse_client, doctor_client, clinic, token_id, doctor):
+    clinic.settings = {"permissions": {"start_visit": "nurse"}}
+    clinic.save()
+    response = start(nurse_client, token_id)
+    assert response.status_code == 201
+    visit = Visit.objects.get(pk=response.data["id"])
+    assert visit.doctor is None
+    assert visit.started_by.username == "nurse"
+
+    # The doctor who finishes it becomes the visit's doctor.
+    doctor_client.post_json(f"/visits/{visit.pk}/finish")
+    visit.refresh_from_db()
+    assert visit.doctor == doctor

@@ -16,3 +16,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Waiting-room screen with the day's QR code and the numbers being called.
   - Web app (React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form, Zod) with types generated from the API schema.
   - API tests against PostgreSQL, and a seed command with made-up demo data.
+- Clinic permission settings (D-0008): the lowest role allowed to call a patient, start a visit, or open and close QR joining.
+- Staff can open or close QR joining by hand for the day; the next day it follows the OPD hours again.

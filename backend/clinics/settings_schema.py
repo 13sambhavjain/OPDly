@@ -6,6 +6,7 @@ without a data migration.
 """
 
 from datetime import time
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -53,7 +54,16 @@ class PatientFormSettings(BaseModel):
     phone_required: bool = False
 
 
+class PermissionSettings(BaseModel):
+    """The lowest role allowed to do each action (D-0008). Higher roles always can."""
+
+    call_patient: Literal["nurse", "doctor"] = "doctor"
+    start_visit: Literal["nurse", "doctor"] = "doctor"
+    open_close_joining: Literal["nurse", "doctor"] = "nurse"
+
+
 class ClinicSettings(BaseModel):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     patient_form: PatientFormSettings = Field(default_factory=PatientFormSettings)
+    permissions: PermissionSettings = Field(default_factory=PermissionSettings)
     patient_id_prefix: str = Field(default="P", max_length=6)
