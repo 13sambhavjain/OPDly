@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent } from '@/components/ui/card'
 import { useLang } from '@/lib/i18n'
+import { tokenName } from '@/lib/myTokens'
 import { cn } from '@/lib/utils'
 
 type Status = Schemas['PublicTokenOut']['status']
@@ -19,6 +21,8 @@ export function TokenStatusPage() {
   const { alreadyJoined, joinUrl } =
     (location.state as { alreadyJoined?: boolean; joinUrl?: string } | null) ?? {}
   const [lang, setLang, t] = useLang()
+  // Only on the phone that joined; the server never sends the name.
+  const [name] = useState(() => tokenName(statusKey))
 
   const token = useQuery({
     queryKey: ['public-token', statusKey],
@@ -57,6 +61,7 @@ export function TokenStatusPage() {
             )}
             <Card className={cn(data.status === 'called' && 'ring-2 ring-green-600')}>
               <CardContent className="grid justify-items-center gap-2 py-6 text-center">
+                {name && <p className="text-lg font-medium">{name}</p>}
                 <p className="text-sm text-muted-foreground">{t.yourToken}</p>
                 <p className="text-7xl font-bold tabular-nums">{data.number}</p>
                 <p

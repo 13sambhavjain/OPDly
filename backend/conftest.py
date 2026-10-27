@@ -108,6 +108,9 @@ class ApiClient(Client):
     def put_json(self, path: str, data=None, **extra):
         return self.call("put", path, data, **extra)
 
+    def delete_json(self, path: str, **extra):
+        return self.call("delete", path, **extra)
+
 
 @pytest.fixture
 def anon(db) -> ApiClient:

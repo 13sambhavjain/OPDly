@@ -1,47 +1,23 @@
-from datetime import datetime
-
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja import Router, Schema, Status
+from ninja import Router, Status
 from ninja.errors import HttpError
 
 from accounts.models import Role
 from accounts.permissions import can
 from accounts.security import doctor_auth, nurse_auth
-from patients.schemas import PatientOut, patient_out
+from patients.schemas import patient_record_out
 from queues import services as queue_services
 from queues.models import Token
 
+from . import services
 from .models import Visit
+from .schemas import PastVisitOut, StartVisitIn, VisitIn, VisitOut
 
 router = Router(tags=["visits"], auth=nurse_auth)
 
-
-class StartVisitIn(Schema):
-    token_id: int
-
-
-class PastVisitOut(Schema):
-    id: int
-    started_at: datetime
-    status: str
-    notes: str
-
-
-class VisitOut(Schema):
-    id: int
-    status: str
-    started_at: datetime
-    completed_at: datetime | None
-    notes: str
-    token_number: int | None
-    patient: PatientOut
-    past_visits: list[PastVisitOut]
-
-
-class VisitNotesIn(Schema):
-    notes: str
+PAST_VISITS = 20
 
 
 def visit_out(visit: Visit) -> VisitOut:
@@ -49,29 +25,37 @@ def visit_out(visit: Visit) -> VisitOut:
     past = (
         Visit.objects.filter(clinic_id=visit.clinic_id, patient=visit.patient)
         .exclude(pk=visit.pk)
-        .order_by("-started_at")[:20]
+        .select_related("doctor")
+        .prefetch_related("orders")
+        .order_by("-started_at")[:PAST_VISITS]
     )
     return VisitOut(
         id=visit.pk,
         status=visit.status,
         started_at=visit.started_at,
         completed_at=visit.completed_at,
-        notes=visit.notes,
+        version=visit.version,
         token_number=visit.token.number if visit.token else None,
-        patient=patient_out(visit.patient, clinic.local_now().date()),
+        patient=patient_record_out(visit.patient, clinic),
+        content=services.content_out(visit),
         past_visits=[
-            PastVisitOut(id=v.pk, started_at=v.started_at, status=v.status, notes=v.notes)
+            PastVisitOut(
+                id=v.pk,
+                started_at=v.started_at,
+                status=v.status,
+                doctor_name=v.doctor.display_name if v.doctor else "",
+                content=services.content_out(v, list(v.orders.all())),
+            )
             for v in past
         ],
     )
 
 
-def _visit(request: HttpRequest, visit_id: int) -> Visit:
-    return get_object_or_404(
-        Visit.objects.select_related("patient__clinic", "token"),
-        pk=visit_id,
-        clinic=request.auth.clinic,
-    )
+def _visit(request: HttpRequest, visit_id: int, for_update: bool = False) -> Visit:
+    visits = Visit.objects.select_related("patient__clinic", "token")
+    if for_update:
+        visits = visits.select_for_update(of=("self",))
+    return get_object_or_404(visits, pk=visit_id, clinic=request.auth.clinic)
 
 
 @router.post("", response={201: VisitOut})
@@ -107,26 +91,35 @@ def get_visit(request: HttpRequest, visit_id: int):
     return visit_out(_visit(request, visit_id))
 
 
-@router.put("/{visit_id}/notes", response=VisitOut, auth=doctor_auth)
-def update_notes(request: HttpRequest, visit_id: int, data: VisitNotesIn):
-    visit = _visit(request, visit_id)
+@router.put("/{visit_id}", response=VisitOut, auth=doctor_auth)
+def save_visit(request: HttpRequest, visit_id: int, data: VisitIn):
+    """Save everything written in the visit. The web app saves as the doctor types."""
+    visit = _visit(request, visit_id, for_update=True)
     if visit.status != Visit.Status.IN_PROGRESS:
         raise HttpError(409, "This visit is finished.")
-    visit.notes = data.notes
+    # The doctor who writes in a visit a nurse started becomes its doctor (D-0008).
     visit.doctor = visit.doctor or request.auth
-    visit.save(update_fields=["notes", "doctor"])
+    try:
+        services.save_content(visit, data, request.auth.clinic.get_settings())
+    except services.StaleVersion:
+        raise HttpError(
+            409, "This visit was changed on another device. Reload to see the latest."
+        ) from None
     return visit_out(visit)
 
 
 @router.post("/{visit_id}/finish", response=VisitOut, auth=doctor_auth)
 def finish_visit(request: HttpRequest, visit_id: int):
-    visit = _visit(request, visit_id)
+    visit = _visit(request, visit_id, for_update=True)
     if visit.status != Visit.Status.IN_PROGRESS:
         raise HttpError(409, "This visit is already finished.")
+    missing = services.missing_before_finish(visit, request.auth.clinic.get_settings())
+    if missing:
+        raise HttpError(409, f"Fill in before finishing: {', '.join(missing)}.")
     visit.status = Visit.Status.COMPLETED
     visit.completed_at = timezone.now()
     visit.doctor = visit.doctor or request.auth
-    visit.save(update_fields=["status", "completed_at", "doctor"])
+    visit.save(update_fields=["status", "completed_at", "doctor", "updated_at"])
     if visit.token:
         visit.token.status = Token.Status.DONE
         visit.token.save(update_fields=["status", "updated_at"])

@@ -18,3 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - API tests against PostgreSQL, and a seed command with made-up demo data.
 - Clinic permission settings (D-0008): the lowest role allowed to call a patient, start a visit, or open and close QR joining.
 - Staff can open or close QR joining by hand for the day; the next day it follows the OPD hours again.
+- Prototype slice 2: the visit screen.
+  - Six sections (symptoms, analysis and notes, medicines, precautions, procedures, tests), each with its own note. The visit saves as the doctor types, and a save from an out-of-date copy on another device is refused.
+  - Clinic-defined fields with types, units, ranges and a required option, recorded at each visit (default: weight, temperature, pulse, BP, SpO2) or on the patient's record (default: blood group).
+  - Special conditions from the clinic's list, with fields of their own. Pregnancy shows weeks and the due date from the last period. Conditions can be ended, and entries made by mistake are removed from view but kept.
+  - Family history with the relative's relation.
+  - Past visits show every section.
+- The patient's name on their own phone's status page, read from that phone only.

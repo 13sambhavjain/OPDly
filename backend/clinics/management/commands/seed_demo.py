@@ -8,6 +8,7 @@ data into a development database.
 """
 
 import random
+import uuid
 from datetime import date, timedelta
 
 from django.core.management.base import BaseCommand, CommandError
@@ -16,11 +17,11 @@ from django.utils import timezone
 
 from accounts.models import Role, User
 from clinics.models import Clinic, Department, Facility, Location
-from patients.models import Patient, PatientIdCounter
+from patients.models import FamilyHistory, Patient, PatientCondition, PatientIdCounter, Relation
 from patients.services import next_clinic_patient_id
 from queues import services as queue_services
 from queues.models import Queue, QueueDay, Token
-from visits.models import Visit
+from visits.models import Order, Visit
 
 DEMO_SLUG = "demo"
 # Shared by every demo login. Development only.
@@ -32,15 +33,51 @@ FIRST_NAMES = {
 }
 SURNAMES = ["Verma", "Sharma", "Gupta", "Yadav", "Singh", "Kumar", "Patel", "Jain", "Mishra"]
 PLACES = ["Rampur", "Sitapur", "Lalganj", "Nawabganj", "Barabanki", "Kheri"]
-NOTES_ANY_AGE = [
-    "Fever 2 days, body ache. Paracetamol. Review if fever persists beyond 3 days.",
-    "Dry cough 1 week. No fever. Steam inhalation advised.",
-    "Loose motions since yesterday. ORS, zinc. Watch for dehydration.",
+# Past visits. Medicines are (name, dose, how often, when, for how long).
+VISITS_ANY_AGE = [
+    {
+        "symptoms": [("Fever", "2 days"), ("Body ache", "")],
+        "notes": "Viral fever likely. Throat normal.",
+        "medicines": [("Paracetamol 500 mg", "1 tab", "1-0-1", "After food", "3 days")],
+        "precautions": ["Plenty of fluids", "Rest"],
+        "extra": {"temperature": 100.8},
+    },
+    {
+        "symptoms": [("Cough", "1 week")],
+        "notes": "Dry cough. Chest clear.",
+        "medicines": [("Cough syrup", "5 ml", "1-1-1", "After food", "5 days")],
+        "precautions": ["Steam inhalation twice a day"],
+    },
+    {
+        "symptoms": [("Loose motions", "since yesterday"), ("Stomach pain", "")],
+        "notes": "Mild dehydration.",
+        "medicines": [
+            ("ORS", "1 packet in 1 litre of water", "SOS", "", ""),
+            ("Zinc 20 mg", "1 tab", "1-0-0", "After food", "14 days"),
+        ],
+        "precautions": ["Watch for signs of dehydration"],
+    },
 ]
-NOTES_ADULT = [
-    "BP 150/95. Started on amlodipine 5 mg. Recheck in 2 weeks.",
-    "Follow-up: BP 132/84. Continue same.",
-    "Knee pain, both sides, worse on stairs. Advised exercises.",
+VISITS_ADULT = [
+    {
+        "symptoms": [("Headache", "2 weeks")],
+        "notes": "BP high. Started treatment.",
+        "medicines": [("Amlodipine 5 mg", "1 tab", "1-0-0", "After food", "1 month")],
+        "precautions": ["Less salt"],
+        "tests": ["Lipid profile", "Blood sugar (fasting)"],
+        "extra": {"bp": "150/95"},
+    },
+    {
+        "notes": "Follow-up. BP controlled. Continue the same.",
+        "medicines": [("Amlodipine 5 mg", "1 tab", "1-0-0", "After food", "1 month")],
+        "extra": {"bp": "132/84"},
+    },
+    {
+        "symptoms": [("Joint pain", "3 months")],
+        "notes": "Knee pain, both sides, worse on stairs.",
+        "precautions": ["Knee exercises every day"],
+        "tests": ["X-ray of both knees"],
+    },
 ]
 
 
@@ -91,7 +128,9 @@ class Command(BaseCommand):
 
         patients = self._patients(clinic, rng, count=30)
         self._past_visits(clinic, doctor, patients, rng)
-        self._queue_today(queue, patients)
+        self._history(clinic, doctor, patients[1])
+        pregnant = self._pregnant_patient(clinic, doctor)
+        self._queue_today(queue, patients, pregnant)
 
         self.stdout.write(self.style.SUCCESS("Demo clinic ready."))
         self.stdout.write(
@@ -102,6 +141,8 @@ class Command(BaseCommand):
 
     def _delete(self, clinic: Clinic):
         Visit.objects.filter(clinic=clinic).delete()
+        PatientCondition.objects.filter(clinic=clinic).delete()
+        FamilyHistory.objects.filter(clinic=clinic).delete()
         Token.objects.filter(clinic=clinic).delete()
         QueueDay.objects.filter(clinic=clinic).delete()
         Queue.objects.filter(clinic=clinic).delete()
@@ -149,20 +190,77 @@ class Command(BaseCommand):
         today = clinic.local_now().date()
         for patient in patients[:20]:
             adult = (today - patient.date_of_birth).days >= 18 * 365
-            notes = NOTES_ANY_AGE + (NOTES_ADULT if adult else [])
+            templates = VISITS_ANY_AGE + (VISITS_ADULT if adult else [])
             for _ in range(rng.randint(1, 3)):
                 started = now - timedelta(days=rng.randint(7, 400), hours=rng.randint(0, 8))
-                visit = Visit.objects.create(
-                    clinic=clinic,
-                    patient=patient,
-                    doctor=doctor,
-                    status=Visit.Status.COMPLETED,
-                    notes=rng.choice(notes),
-                    completed_at=started + timedelta(minutes=10),
-                )
-                Visit.objects.filter(pk=visit.pk).update(started_at=started)
+                extra = {"weight": rng.randint(48, 85)} if adult else {}
+                _make_visit(clinic, patient, doctor, started, rng.choice(templates), extra)
 
-    def _queue_today(self, queue: Queue, patients: list[Patient]):
+    def _history(self, clinic, doctor, patient: Patient):
+        """Special conditions and family history for the walk-in in today's queue."""
+        adult = (clinic.local_now().date() - patient.date_of_birth).days >= 18 * 365
+        conditions = [("hypertension", "Hypertension", {}, "Since 2021")] if adult else []
+        conditions.append(("drug_allergy", "Drug allergy", {"allergic_to": "Sulfa drugs"}, ""))
+        for key, label, values, note in conditions:
+            PatientCondition.objects.create(
+                clinic=clinic,
+                patient=patient,
+                key=key,
+                label=label,
+                values=values,
+                note=note,
+                recorded_by=doctor,
+            )
+        FamilyHistory.objects.create(
+            clinic=clinic,
+            patient=patient,
+            condition="Diabetes",
+            relation=Relation.FATHER,
+            recorded_by=doctor,
+        )
+        patient.extra = {"blood_group": "B+"}
+        patient.save(update_fields=["extra"])
+
+    def _pregnant_patient(self, clinic, doctor) -> Patient:
+        """A patient about 14 weeks pregnant, to show the pregnancy weeks and due date."""
+        today = clinic.local_now().date()
+        lmp = today - timedelta(days=100)
+        patient = Patient.objects.create(
+            clinic=clinic,
+            clinic_patient_id=next_clinic_patient_id(clinic),
+            name="Pooja Yadav",
+            date_of_birth=date(today.year - 27, 3, 12),
+            gender="female",
+            place="Rampur",
+            phone="9000054321",
+        )
+        PatientCondition.objects.create(
+            clinic=clinic,
+            patient=patient,
+            key="pregnancy",
+            label="Pregnancy",
+            values={"lmp": lmp.isoformat()},
+            note="First pregnancy",
+            recorded_by=doctor,
+        )
+        FamilyHistory.objects.create(
+            clinic=clinic,
+            patient=patient,
+            condition="Hypertension",
+            relation=Relation.MOTHER,
+            recorded_by=doctor,
+        )
+        first_visit = {
+            "symptoms": [("Missed period", "6 weeks")],
+            "notes": "Urine pregnancy test positive.",
+            "medicines": [("Folic acid 5 mg", "1 tab", "1-0-0", "After food", "3 months")],
+            "tests": ["CBC", "Blood group", "Ultrasound (dating scan)"],
+        }
+        started = timezone.now() - timedelta(days=58)
+        _make_visit(clinic, patient, doctor, started, first_visit, {"weight": 54, "bp": "110/70"})
+        return patient
+
+    def _queue_today(self, queue: Queue, patients: list[Patient], pregnant: Patient):
         state = queue_services.current_state(queue)
         # A returning patient who joined by QR and spelt their name differently.
         returning = patients[0]
@@ -171,10 +269,11 @@ class Command(BaseCommand):
             source=Token.Source.QR,
             intake=_intake(returning, name_variant=True),
         )
-        # A walk-in the nurse already found in the records.
+        # Walk-ins the nurse already found in the records.
         queue_services.create_token(
             state, source=Token.Source.STAFF, intake={}, patient=patients[1]
         )
+        queue_services.create_token(state, source=Token.Source.STAFF, intake={}, patient=pregnant)
         # Someone new.
         queue_services.create_token(
             state,
@@ -209,3 +308,42 @@ def _intake(patient: Patient, name_variant: bool = False) -> dict:
         "patient_id": "",
         "language": "en",
     }
+
+
+def _make_visit(clinic, patient, doctor, started, template: dict, extra: dict) -> Visit:
+    visit = Visit.objects.create(
+        clinic=clinic,
+        patient=patient,
+        doctor=doctor,
+        status=Visit.Status.COMPLETED,
+        extra={**template.get("extra", {}), **extra},
+        symptoms=[
+            {"uid": str(uuid.uuid4()), "name": name, "duration": duration}
+            for name, duration in template.get("symptoms", [])
+        ],
+        notes=template.get("notes", ""),
+        completed_at=started + timedelta(minutes=10),
+    )
+    Visit.objects.filter(pk=visit.pk).update(started_at=started)
+    orders = [
+        Order(
+            visit=visit,
+            kind=Order.Kind.MEDICINE,
+            position=i,
+            name=name,
+            dose=dose,
+            frequency=frequency,
+            timing=timing,
+            duration=duration,
+        )
+        for i, (name, dose, frequency, timing, duration) in enumerate(template.get("medicines", []))
+    ]
+    for kind, section in ((Order.Kind.PRECAUTION, "precautions"), (Order.Kind.TEST, "tests")):
+        orders += [
+            Order(visit=visit, kind=kind, position=i, name=name)
+            for i, name in enumerate(template.get(section, []))
+        ]
+    for order in orders:
+        order.clinic = clinic
+    Order.objects.bulk_create(orders)
+    return visit

@@ -48,7 +48,7 @@ Open http://localhost:5173. The web dev server forwards `/api`, `/admin` and `/s
 cd backend && python manage.py seed_demo           # first time
 cd backend && python manage.py seed_demo --reset   # start again
 ```
-This creates "Demo Clinic" with 30 made-up patients, past visits and three tokens in today's queue. The command prints the demo logins (a doctor, a nurse, a shared nurse device, and an admin for `/admin`). Its OPD hours run 07:00–23:00 every day so the QR form is open whenever you try it. The patient form is at `/join/demo`, and the waiting-room screen is at `/display`.
+This creates "Demo Clinic" with 30 made-up patients, past visits and four tokens in today's queue. Token 2 has special conditions and family history; token 3 is about 14 weeks pregnant. The command prints the demo logins (a doctor, a nurse, a shared nurse device, and an admin for `/admin`). Its OPD hours run 07:00–23:00 every day so the QR form is open whenever you try it. The patient form is at `/join/demo`, and the waiting-room screen is at `/display`.
 
 Never load real patient data into a development database.
 
@@ -73,14 +73,14 @@ This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit bot
 | Path | Contents |
 |---|---|
 | `backend/config` | Django settings, URLs, and the API entry point (`api.py`) |
-| `backend/clinics` | Clinic, place hierarchy, clinic settings and their defaults, the demo seed command |
+| `backend/clinics` | Clinic, place hierarchy, clinic settings and their defaults, clinic-defined fields and lists (`fields.py` checks values), the demo seed command |
 | `backend/accounts` | Staff logins, roles, who may call which endpoint |
-| `backend/patients` | Patient records, patient IDs, search and match suggestions |
+| `backend/patients` | Patient records, patient IDs, search and match suggestions, special conditions, family history |
 | `backend/queues` | Queues, the day's join code, tokens, the public form and status page |
-| `backend/visits` | Visits |
+| `backend/visits` | Visits, their sections, and orders (medicines, precautions, procedures, tests) |
 | `web/src/pages` | One file per screen |
-| `web/src/components` | Shared pieces; `components/ui` holds the shadcn/ui components |
-| `web/src/lib` | Login, queue data, text in Hindi and English, formatting |
+| `web/src/components` | Shared pieces; `components/visit` holds the visit screen's parts, `components/ui` the shadcn/ui components |
+| `web/src/lib` | Login, queue and visit data (including saving as the doctor types), text in Hindi and English, formatting |
 | `web/src/api` | The API client and the generated types |
 
 In each backend app, `models.py` holds the tables, `services.py` the rules, `schemas.py` the request and response shapes, `api.py` the endpoints, and `tests/` the tests. Small apps keep their shapes in `api.py`.

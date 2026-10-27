@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db import models
 from django.db.models.functions import Lower
@@ -52,3 +53,69 @@ class PatientIdCounter(models.Model):
 
     def __str__(self):
         return f"{self.clinic}: {self.last_number}"
+
+
+class Relation(models.TextChoices):
+    MOTHER = "mother", "Mother"
+    FATHER = "father", "Father"
+    SISTER = "sister", "Sister"
+    BROTHER = "brother", "Brother"
+    DAUGHTER = "daughter", "Daughter"
+    SON = "son", "Son"
+    GRANDPARENT = "grandparent", "Grandparent"
+    OTHER = "other", "Other relative"
+
+
+class HistoryEntry(ClinicScoped):
+    """Base for entries in a patient's history.
+
+    An entry made by mistake is marked removed rather than deleted, so the
+    record shows what was there.
+    """
+
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="+")
+    note = models.CharField(max_length=300, blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class PatientCondition(HistoryEntry):
+    """A special condition, such as pregnancy or a drug allergy."""
+
+    # The key on the clinic's condition list, or empty for one typed by hand.
+    key = models.CharField(max_length=40, blank=True)
+    # Copied from the list when recorded, so the entry keeps its meaning if the
+    # clinic renames or removes the condition later.
+    label = models.CharField(max_length=100)
+    # Values of the condition's own fields, e.g. the LMP for a pregnancy.
+    values = models.JSONField(default=dict, blank=True)
+    ended_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["patient", "recorded_at"])]
+
+    def __str__(self):
+        return f"{self.patient}: {self.label}"
+
+
+class FamilyHistory(HistoryEntry):
+    """A condition in one of the patient's relatives."""
+
+    condition = models.CharField(max_length=100)
+    relation = models.CharField(max_length=20, choices=Relation.choices)
+
+    class Meta:
+        verbose_name_plural = "family history"
+        indexes = [models.Index(fields=["patient", "recorded_at"])]
+
+    def __str__(self):
+        return f"{self.patient}: {self.condition} ({self.get_relation_display()})"

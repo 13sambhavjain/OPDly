@@ -62,11 +62,13 @@ def test_finish_visit_marks_token_done(doctor_client, token_id):
 
 def test_notes_until_finished(doctor_client, nurse_client, token_id):
     visit_id = start(doctor_client, token_id).data["id"]
-    body = {"notes": "Fever 3 days"}
-    assert nurse_client.put_json(f"/visits/{visit_id}/notes", body).status_code == 403
-    assert doctor_client.put_json(f"/visits/{visit_id}/notes", body).data["notes"] == "Fever 3 days"
+    body = {"version": 0, "notes": "Fever 3 days"}
+    assert nurse_client.put_json(f"/visits/{visit_id}", body).status_code == 403
+    response = doctor_client.put_json(f"/visits/{visit_id}", body)
+    assert response.data["content"]["notes"] == "Fever 3 days"
     doctor_client.post_json(f"/visits/{visit_id}/finish")
-    assert doctor_client.put_json(f"/visits/{visit_id}/notes", body).status_code == 409
+    body["version"] = response.data["version"]
+    assert doctor_client.put_json(f"/visits/{visit_id}", body).status_code == 409
 
 
 def test_past_visits_load_for_returning_patients(doctor_client, clinic, patient, token_id, doctor):
@@ -75,7 +77,8 @@ def test_past_visits_load_for_returning_patients(doctor_client, clinic, patient,
     )
     response = start(doctor_client, token_id)
     assert [v["id"] for v in response.data["past_visits"]] == [earlier.pk]
-    assert response.data["past_visits"][0]["notes"] == "Cough"
+    assert response.data["past_visits"][0]["content"]["notes"] == "Cough"
+    assert response.data["past_visits"][0]["doctor_name"] == "doctor"
 
 
 def test_nurse_can_read_a_visit(doctor_client, nurse_client, token_id):

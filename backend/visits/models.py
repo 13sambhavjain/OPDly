@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -25,10 +27,22 @@ class Visit(ClinicScoped):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
     )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.IN_PROGRESS)
-    # Free-text note for the whole visit. The structured sections arrive with
-    # the visit screen.
+    # Values of the clinic's visit fields, such as weight and BP (D-0001).
+    extra = models.JSONField(default=dict, blank=True)
+    # [{"uid", "name", "duration"}], picked from the clinic's symptom list or typed.
+    symptoms = models.JSONField(default=list, blank=True)
+    # The "analysis and notes" section. Every other section has its own note.
     notes = models.TextField(blank=True)
+    symptoms_note = models.TextField(blank=True)
+    medicines_note = models.TextField(blank=True)
+    precautions_note = models.TextField(blank=True)
+    procedures_note = models.TextField(blank=True)
+    tests_note = models.TextField(blank=True)
+    # Raised by every save. A save made from an older version is refused, so
+    # two devices can't silently overwrite each other.
+    version = models.PositiveIntegerField(default=0)
     started_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -36,3 +50,36 @@ class Visit(ClinicScoped):
 
     def __str__(self):
         return f"{self.patient} · {self.started_at:%Y-%m-%d}"
+
+
+class Order(ClinicScoped):
+    """A medicine, precaution, procedure or test the doctor adds to a visit (D-0001)."""
+
+    class Kind(models.TextChoices):
+        MEDICINE = "medicine", "Medicine"
+        PRECAUTION = "precaution", "Precaution"
+        PROCEDURE = "procedure", "Procedure"
+        TEST = "test", "Test"
+
+    visit = models.ForeignKey(Visit, on_delete=models.CASCADE, related_name="orders")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    # Made by the web app when the row is added, so a save can tell an edited
+    # row from a new one.
+    uid = models.UUIDField(default=uuid.uuid4)
+    position = models.PositiveSmallIntegerField(default=0)
+    name = models.CharField(max_length=200)
+    # Medicines only, typed by hand until the drug list arrives.
+    dose = models.CharField(max_length=100, blank=True)
+    frequency = models.CharField(max_length=100, blank=True)
+    timing = models.CharField(max_length=100, blank=True)
+    duration = models.CharField(max_length=100, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["kind", "position"]
+        constraints = [models.UniqueConstraint(fields=["visit", "uid"], name="unique_order_uid")]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.name}"

@@ -109,6 +109,33 @@
         ]
       }
     },
+    "/api/clinic/visit-form": {
+      "get": {
+        "operationId": "clinics_api_visit_form",
+        "summary": "Visit Form",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitFormOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/public/clinics/{slug}": {
       "get": {
         "operationId": "queues_api_public_clinic",
@@ -679,6 +706,283 @@
         ]
       }
     },
+    "/api/patients/{patient_id}/extra": {
+      "put": {
+        "operationId": "patients_api_update_extra",
+        "summary": "Update Extra",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientRecordOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Values of the clinic's patient fields, such as blood group.",
+        "tags": [
+          "patients"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientExtraIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/patients/{patient_id}/conditions": {
+      "post": {
+        "operationId": "patients_api_add_condition",
+        "summary": "Add Condition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConditionOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Record a condition from the clinic's list, or one typed by hand.",
+        "tags": [
+          "patients"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConditionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/patients/{patient_id}/conditions/{condition_id}": {
+      "put": {
+        "operationId": "patients_api_update_condition",
+        "summary": "Update Condition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "condition_id",
+            "schema": {
+              "title": "Condition Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConditionOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change a condition's values or note, or mark it ended (or ongoing again).",
+        "tags": [
+          "patients"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConditionUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "patients_api_remove_condition",
+        "summary": "Remove Condition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "condition_id",
+            "schema": {
+              "title": "Condition Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "For an entry made by mistake. A condition that is over should be ended instead.",
+        "tags": [
+          "patients"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/patients/{patient_id}/family-history": {
+      "post": {
+        "operationId": "patients_api_add_family_history",
+        "summary": "Add Family History",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyHistoryOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "patients"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyHistoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/patients/{patient_id}/family-history/{entry_id}": {
+      "delete": {
+        "operationId": "patients_api_remove_family_history",
+        "summary": "Remove Family History",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "schema": {
+              "title": "Entry Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "patients"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/visits": {
       "post": {
         "operationId": "visits_api_start_visit",
@@ -752,12 +1056,10 @@
             "RoleAuth": []
           }
         ]
-      }
-    },
-    "/api/visits/{visit_id}/notes": {
+      },
       "put": {
-        "operationId": "visits_api_update_notes",
-        "summary": "Update Notes",
+        "operationId": "visits_api_save_visit",
+        "summary": "Save Visit",
         "parameters": [
           {
             "in": "path",
@@ -781,6 +1083,7 @@
             }
           }
         },
+        "description": "Save everything written in the visit. The web app saves as the doctor types.",
         "tags": [
           "visits"
         ],
@@ -788,7 +1091,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VisitNotesIn"
+                "$ref": "#/components/schemas/VisitIn"
               }
             }
           },
@@ -919,6 +1222,213 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "ConditionDef": {
+        "description": "A special condition on the clinic's list, with any fields of its own.",
+        "properties": {
+          "key": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDef"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "highlight": {
+            "default": false,
+            "title": "Highlight",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "ConditionDef",
+        "type": "object"
+      },
+      "FieldDef": {
+        "description": "A clinic-defined field (D-0001).\n\nValues are stored under the key, so a key never changes once values exist.\nTo retire a field, remove it: values already stored are kept.",
+        "properties": {
+          "key": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "default": "text",
+            "enum": [
+              "number",
+              "text",
+              "date",
+              "choice",
+              "yes_no"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Unit",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "const": "pregnancy",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "FieldDef",
+        "type": "object"
+      },
+      "RelationOut": {
+        "properties": {
+          "value": {
+            "enum": [
+              "mother",
+              "father",
+              "sister",
+              "brother",
+              "daughter",
+              "son",
+              "grandparent",
+              "other"
+            ],
+            "title": "Value",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "RelationOut",
+        "type": "object"
+      },
+      "VisitFormOut": {
+        "description": "What the visit screen needs from the clinic's settings.",
+        "properties": {
+          "patient_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDef"
+            },
+            "title": "Patient Fields",
+            "type": "array"
+          },
+          "visit_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDef"
+            },
+            "title": "Visit Fields",
+            "type": "array"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionDef"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symptoms",
+            "type": "array"
+          },
+          "family_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Family Conditions",
+            "type": "array"
+          },
+          "relations": {
+            "items": {
+              "$ref": "#/components/schemas/RelationOut"
+            },
+            "title": "Relations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "patient_fields",
+          "visit_fields",
+          "conditions",
+          "symptoms",
+          "family_conditions",
+          "relations"
+        ],
+        "title": "VisitFormOut",
         "type": "object"
       },
       "OpdWindowOut": {
@@ -1650,6 +2160,459 @@
         "title": "LinkIn",
         "type": "object"
       },
+      "ConditionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
+          },
+          "highlight": {
+            "title": "Highlight",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "pregnancy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PregnancyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "label",
+          "values",
+          "note",
+          "ended_on",
+          "highlight",
+          "recorded_at",
+          "recorded_by",
+          "pregnancy"
+        ],
+        "title": "ConditionOut",
+        "type": "object"
+      },
+      "FamilyHistoryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "mother",
+              "father",
+              "sister",
+              "brother",
+              "daughter",
+              "son",
+              "grandparent",
+              "other"
+            ],
+            "title": "Relation",
+            "type": "string"
+          },
+          "relation_label": {
+            "title": "Relation Label",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "condition",
+          "relation",
+          "relation_label",
+          "note",
+          "recorded_at",
+          "recorded_by"
+        ],
+        "title": "FamilyHistoryOut",
+        "type": "object"
+      },
+      "FieldValue": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "PatientRecordOut": {
+        "description": "A patient as the visit screen shows them: details, fields and history.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "clinic_patient_id": {
+            "title": "Clinic Patient Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "dob_approximate": {
+            "title": "Dob Approximate",
+            "type": "boolean"
+          },
+          "age": {
+            "title": "Age",
+            "type": "string"
+          },
+          "gender": {
+            "title": "Gender",
+            "type": "string"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "extra": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Extra",
+            "type": "object"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionOut"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "family_history": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyHistoryOut"
+            },
+            "title": "Family History",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "clinic_patient_id",
+          "name",
+          "date_of_birth",
+          "dob_approximate",
+          "age",
+          "gender",
+          "place",
+          "phone",
+          "extra",
+          "conditions",
+          "family_history"
+        ],
+        "title": "PatientRecordOut",
+        "type": "object"
+      },
+      "PregnancyOut": {
+        "properties": {
+          "lmp": {
+            "format": "date",
+            "title": "Lmp",
+            "type": "string"
+          },
+          "weeks": {
+            "title": "Weeks",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lmp",
+          "weeks",
+          "days",
+          "due_date",
+          "warning"
+        ],
+        "title": "PregnancyOut",
+        "type": "object"
+      },
+      "PatientExtraIn": {
+        "properties": {
+          "extra": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Extra",
+            "type": "object"
+          }
+        },
+        "required": [
+          "extra"
+        ],
+        "title": "PatientExtraIn",
+        "type": "object"
+      },
+      "ConditionIn": {
+        "properties": {
+          "key": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "ConditionIn",
+        "type": "object"
+      },
+      "ConditionUpdateIn": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
+          }
+        },
+        "title": "ConditionUpdateIn",
+        "type": "object"
+      },
+      "FamilyHistoryIn": {
+        "properties": {
+          "condition": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Condition",
+            "type": "string"
+          },
+          "relation": {
+            "enum": [
+              "mother",
+              "father",
+              "sister",
+              "brother",
+              "daughter",
+              "son",
+              "grandparent",
+              "other"
+            ],
+            "title": "Relation",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "condition",
+          "relation"
+        ],
+        "title": "FamilyHistoryIn",
+        "type": "object"
+      },
+      "MedicineItem": {
+        "properties": {
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "dose": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Dose",
+            "type": "string"
+          },
+          "frequency": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "timing": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Timing",
+            "type": "string"
+          },
+          "duration": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Duration",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "name"
+        ],
+        "title": "MedicineItem",
+        "type": "object"
+      },
+      "OrderItem": {
+        "description": "A precaution, procedure or test.",
+        "properties": {
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "name"
+        ],
+        "title": "OrderItem",
+        "type": "object"
+      },
       "PastVisitOut": {
         "properties": {
           "id": {
@@ -1665,18 +2628,139 @@
             "title": "Status",
             "type": "string"
           },
-          "notes": {
-            "title": "Notes",
+          "doctor_name": {
+            "title": "Doctor Name",
             "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/VisitContent"
           }
         },
         "required": [
           "id",
           "started_at",
           "status",
-          "notes"
+          "doctor_name",
+          "content"
         ],
         "title": "PastVisitOut",
+        "type": "object"
+      },
+      "SymptomItem": {
+        "properties": {
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "duration": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Duration",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "name"
+        ],
+        "title": "SymptomItem",
+        "type": "object"
+      },
+      "VisitContent": {
+        "description": "Everything the doctor writes in a visit, saved as a whole.",
+        "properties": {
+          "extra": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Extra",
+            "type": "object"
+          },
+          "symptoms": {
+            "items": {
+              "$ref": "#/components/schemas/SymptomItem"
+            },
+            "maxItems": 50,
+            "title": "Symptoms",
+            "type": "array"
+          },
+          "symptoms_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Symptoms Note",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "medicines": {
+            "items": {
+              "$ref": "#/components/schemas/MedicineItem"
+            },
+            "maxItems": 50,
+            "title": "Medicines",
+            "type": "array"
+          },
+          "medicines_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Medicines Note",
+            "type": "string"
+          },
+          "precautions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "maxItems": 50,
+            "title": "Precautions",
+            "type": "array"
+          },
+          "precautions_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Precautions Note",
+            "type": "string"
+          },
+          "procedures": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "maxItems": 50,
+            "title": "Procedures",
+            "type": "array"
+          },
+          "procedures_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Procedures Note",
+            "type": "string"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "maxItems": 50,
+            "title": "Tests",
+            "type": "array"
+          },
+          "tests_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Tests Note",
+            "type": "string"
+          }
+        },
+        "title": "VisitContent",
         "type": "object"
       },
       "VisitOut": {
@@ -1706,9 +2790,9 @@
             ],
             "title": "Completed At"
           },
-          "notes": {
-            "title": "Notes",
-            "type": "string"
+          "version": {
+            "title": "Version",
+            "type": "integer"
           },
           "token_number": {
             "anyOf": [
@@ -1722,7 +2806,10 @@
             "title": "Token Number"
           },
           "patient": {
-            "$ref": "#/components/schemas/PatientOut"
+            "$ref": "#/components/schemas/PatientRecordOut"
+          },
+          "content": {
+            "$ref": "#/components/schemas/VisitContent"
           },
           "past_visits": {
             "items": {
@@ -1737,9 +2824,10 @@
           "status",
           "started_at",
           "completed_at",
-          "notes",
+          "version",
           "token_number",
           "patient",
+          "content",
           "past_visits"
         ],
         "title": "VisitOut",
@@ -1758,17 +2846,100 @@
         "title": "StartVisitIn",
         "type": "object"
       },
-      "VisitNotesIn": {
+      "VisitIn": {
         "properties": {
+          "extra": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Extra",
+            "type": "object"
+          },
+          "symptoms": {
+            "items": {
+              "$ref": "#/components/schemas/SymptomItem"
+            },
+            "maxItems": 50,
+            "title": "Symptoms",
+            "type": "array"
+          },
+          "symptoms_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Symptoms Note",
+            "type": "string"
+          },
           "notes": {
+            "default": "",
+            "maxLength": 5000,
             "title": "Notes",
             "type": "string"
+          },
+          "medicines": {
+            "items": {
+              "$ref": "#/components/schemas/MedicineItem"
+            },
+            "maxItems": 50,
+            "title": "Medicines",
+            "type": "array"
+          },
+          "medicines_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Medicines Note",
+            "type": "string"
+          },
+          "precautions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "maxItems": 50,
+            "title": "Precautions",
+            "type": "array"
+          },
+          "precautions_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Precautions Note",
+            "type": "string"
+          },
+          "procedures": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "maxItems": 50,
+            "title": "Procedures",
+            "type": "array"
+          },
+          "procedures_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Procedures Note",
+            "type": "string"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "maxItems": 50,
+            "title": "Tests",
+            "type": "array"
+          },
+          "tests_note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Tests Note",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
-          "notes"
+          "version"
         ],
-        "title": "VisitNotesIn",
+        "title": "VisitIn",
         "type": "object"
       }
     },

@@ -1,14 +1,34 @@
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from django.utils import timezone
+from ninja import Router, Status
+from ninja.errors import HttpError
 
-from accounts.security import nurse_auth
+from accounts.security import doctor_auth, nurse_auth
+from clinics.fields import FieldError, merge_values, missing_required
 
-from .models import Patient
-from .schemas import PatientOut, patient_out
+from .models import FamilyHistory, Patient, PatientCondition
+from .schemas import (
+    ConditionIn,
+    ConditionOut,
+    ConditionUpdateIn,
+    FamilyHistoryIn,
+    FamilyHistoryOut,
+    PatientExtraIn,
+    PatientOut,
+    PatientRecordOut,
+    condition_out,
+    family_history_out,
+    patient_out,
+    patient_record_out,
+)
 from .services import search_patients
 
 router = Router(tags=["patients"], auth=nurse_auth)
+
+
+def _patient(request: HttpRequest, patient_id: int) -> Patient:
+    return get_object_or_404(Patient, pk=patient_id, clinic=request.auth.clinic)
 
 
 @router.get("", response=list[PatientOut])
@@ -24,3 +44,144 @@ def get_patient(request: HttpRequest, patient_id: int):
     clinic = request.auth.clinic
     patient = get_object_or_404(Patient, pk=patient_id, clinic=clinic)
     return patient_out(patient, clinic.local_now().date())
+
+
+@router.put("/{patient_id}/extra", response=PatientRecordOut, auth=doctor_auth)
+def update_extra(request: HttpRequest, patient_id: int, data: PatientExtraIn):
+    """Values of the clinic's patient fields, such as blood group."""
+    clinic = request.auth.clinic
+    patient = _patient(request, patient_id)
+    fields = clinic.get_settings().extra_fields.patient
+    patient.extra = merge_values(fields, patient.extra, data.extra)
+    patient.save(update_fields=["extra", "updated_at"])
+    return patient_record_out(patient, clinic)
+
+
+# Special conditions ---------------------------------------------------------
+
+
+def _condition(request: HttpRequest, patient_id: int, condition_id: int) -> PatientCondition:
+    return get_object_or_404(
+        PatientCondition.objects.select_related("recorded_by"),
+        pk=condition_id,
+        patient_id=patient_id,
+        clinic=request.auth.clinic,
+        removed_at=None,
+    )
+
+
+@router.post("/{patient_id}/conditions", response={201: ConditionOut}, auth=doctor_auth)
+def add_condition(request: HttpRequest, patient_id: int, data: ConditionIn):
+    """Record a condition from the clinic's list, or one typed by hand."""
+    clinic = request.auth.clinic
+    patient = _patient(request, patient_id)
+    ongoing = PatientCondition.objects.filter(
+        clinic=clinic, patient=patient, removed_at=None, ended_on=None
+    )
+    if data.key:
+        definition = clinic.get_settings().lists.condition(data.key)
+        if definition is None:
+            raise HttpError(422, "This condition isn't on the clinic's list.")
+        label = definition.label
+        values = merge_values(definition.fields, {}, data.values)
+        missing = missing_required(definition.fields, values)
+        if missing:
+            raise FieldError(f"Fill in: {', '.join(missing)}.")
+        duplicate = ongoing.filter(key=data.key)
+    else:
+        label = " ".join(data.label.split())
+        if not label:
+            raise HttpError(422, "Pick a condition or type one.")
+        if data.values:
+            raise FieldError("A condition typed by hand has no fields. Use the note.")
+        values = {}
+        duplicate = ongoing.filter(key="", label__iexact=label)
+    if duplicate.exists():
+        raise HttpError(409, f"{label} is already recorded.")
+    entry = PatientCondition.objects.create(
+        clinic=clinic,
+        patient=patient,
+        key=data.key,
+        label=label,
+        values=values,
+        note=data.note.strip(),
+        recorded_by=request.auth,
+    )
+    return Status(201, condition_out(entry, clinic, clinic.local_now().date()))
+
+
+@router.put("/{patient_id}/conditions/{condition_id}", response=ConditionOut, auth=doctor_auth)
+def update_condition(
+    request: HttpRequest, patient_id: int, condition_id: int, data: ConditionUpdateIn
+):
+    """Change a condition's values or note, or mark it ended (or ongoing again)."""
+    clinic = request.auth.clinic
+    entry = _condition(request, patient_id, condition_id)
+    today = clinic.local_now().date()
+    if data.ended_on and data.ended_on > today:
+        raise HttpError(422, "The end date can't be in the future.")
+    definition = clinic.get_settings().lists.condition(entry.key)
+    fields = definition.fields if definition else []
+    entry.values = merge_values(fields, entry.values, data.values)
+    missing = missing_required(fields, entry.values)
+    if missing:
+        raise FieldError(f"Fill in: {', '.join(missing)}.")
+    entry.note = data.note.strip()
+    entry.ended_on = data.ended_on
+    entry.save(update_fields=["values", "note", "ended_on"])
+    return condition_out(entry, clinic, today)
+
+
+@router.delete("/{patient_id}/conditions/{condition_id}", response={204: None}, auth=doctor_auth)
+def remove_condition(request: HttpRequest, patient_id: int, condition_id: int):
+    """For an entry made by mistake. A condition that is over should be ended instead."""
+    entry = _condition(request, patient_id, condition_id)
+    entry.removed_at = timezone.now()
+    entry.removed_by = request.auth
+    entry.save(update_fields=["removed_at", "removed_by"])
+    return Status(204, None)
+
+
+# Family history -------------------------------------------------------------
+
+
+@router.post("/{patient_id}/family-history", response={201: FamilyHistoryOut}, auth=doctor_auth)
+def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistoryIn):
+    clinic = request.auth.clinic
+    patient = _patient(request, patient_id)
+    condition = " ".join(data.condition.split())
+    if not condition:
+        raise HttpError(422, "Type or pick a condition.")
+    duplicate = FamilyHistory.objects.filter(
+        clinic=clinic,
+        patient=patient,
+        removed_at=None,
+        condition__iexact=condition,
+        relation=data.relation,
+    )
+    if duplicate.exists():
+        raise HttpError(409, "This is already recorded.")
+    entry = FamilyHistory.objects.create(
+        clinic=clinic,
+        patient=patient,
+        condition=condition,
+        relation=data.relation,
+        note=data.note.strip(),
+        recorded_by=request.auth,
+    )
+    return Status(201, family_history_out(entry))
+
+
+@router.delete("/{patient_id}/family-history/{entry_id}", response={204: None}, auth=doctor_auth)
+def remove_family_history(request: HttpRequest, patient_id: int, entry_id: int):
+    entry = get_object_or_404(
+        FamilyHistory,
+        pk=entry_id,
+        patient_id=patient_id,
+        clinic=request.auth.clinic,
+        removed_at=None,
+    )
+    entry.removed_at = timezone.now()
+    entry.removed_by = request.auth
+    entry.save(update_fields=["removed_at", "removed_by"])
+    return Status(204, None)

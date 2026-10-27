@@ -43,7 +43,8 @@ flowchart LR
 ## Main flows
 1. **Joining the queue:** the patient scans the day's QR code and fills in the form. The backend checks the day's code, the opening hours and the rate limit, then creates a token in PostgreSQL and pushes a live update through Redis. Staff see possible earlier records and confirm the match ([D-0002](decisions/0002-patient-matching.md)).
 2. **The visit:**
-   - The doctor picks the next patient. Past records load.
+   - The doctor picks the next patient. Past records and the patient's history load.
+   - The visit saves as the doctor types, refusing a save from an out-of-date copy ([D-0009](decisions/0009-visit-record-storage.md)).
    - Orders are added, with doses filled in by the clinic's rules.
    - The cost is calculated, and the doctor can lock it.
    - The visit is handed off to the nurse task list or straight to the patient.

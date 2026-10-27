@@ -8,7 +8,11 @@ Clinic management for small clinics:
 
 OPDly runs in the browser and can be installed as an app.
 
-**Status:** the prototype is being built in slices, with made-up data. The first slice works end to end: staff login, patients joining the queue by QR code in Hindi or English, walk-ins, checking returning patients against earlier records, and the doctor's queue. See the [roadmap](docs/roadmap.md) for the slices still to come, and [development](docs/development.md) to run it.
+**Status:** the prototype is being built in slices, with made-up data. The first two slices work end to end:
+- staff login, patients joining the queue by QR code in Hindi or English, walk-ins, checking returning patients against earlier records, and the doctor's queue
+- the visit screen: the patient's special conditions (such as pregnancy weeks and due date), family history, past visits, the clinic's own fields, and the six sections of a visit, saved as the doctor types
+
+See the [roadmap](docs/roadmap.md) for the slices still to come, and [development](docs/development.md) to run it.
 
 **First user:** a single-doctor clinic with a few nurses. The data model also leaves room for larger setups, such as several departments or a hospital, without a rewrite.
 

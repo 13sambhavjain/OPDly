@@ -41,17 +41,21 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 ## 3. Visit screen
 
-- **Header:** name, age (calculated from date of birth), gender and ID.
-- **Special conditions** are picked from the clinic's list. For example, pregnancy records the last-period date and shows weeks and due date.
+- **Header:** name, age (calculated from date of birth), gender and ID, with the patient's ongoing special conditions beside them.
+- **Special conditions** are picked from the clinic's list, or typed if they aren't on it. For example, pregnancy records the last-period date and shows weeks and due date. A condition can have fields of its own, such as what a drug allergy is to.
 - **Family history:** conditions such as diabetes or hypertension in a parent, sibling or child, recorded with the relation.
+- Special conditions and family history belong to the patient's record, so they carry over to every visit. A condition that is over is marked ended and stays in the record. An entry made by mistake is removed from view but kept.
+- **Clinic-defined fields** are either recorded at each visit (for example weight and BP) or kept on the patient's record (for example blood group). A clinic can make a field required before the visit is finished.
 - For returning patients, **past records load automatically**.
-- The screen then has these sections:
-  - symptoms
+- The screen then has these sections, each with its own free-text note:
+  - symptoms, each with how long it has lasted
   - analysis and notes
-  - medicines
+  - medicines, each with dose, how often, when and for how long
   - precautions
   - procedures
   - tests
+- The visit is saved as the doctor types. If it was changed on another device in the meantime, the screen says so and asks to reload, instead of overwriting either copy.
+- Only the doctor writes in a visit and in the patient's history. Nurses can read them.
 - **Prescription sets:** the doctor's own sets, starting from a ready-made list the doctor can edit. Sets are suggested by symptom tags the doctor assigns. There is also "repeat last prescription".
 
 ## 4. Medicines and dose rules

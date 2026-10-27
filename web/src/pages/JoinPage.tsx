@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { deviceKey } from '@/lib/device'
 import { formatTime } from '@/lib/format'
 import { useLang } from '@/lib/i18n'
+import { rememberTokenName } from '@/lib/myTokens'
 
 /** The public form a patient opens by scanning the clinic's QR code. */
 export function JoinPage() {
@@ -30,10 +31,12 @@ export function JoinPage() {
           body: { ...intake, code, device_key: deviceKey(), language: lang },
         }),
       ),
-    onSuccess: (result) =>
+    onSuccess: (result, { intake }) => {
+      rememberTokenName(result.status_key, intake.name)
       navigate(`/status/${result.status_key}`, {
         state: { alreadyJoined: result.already_joined, joinUrl: location.pathname + location.search },
-      }),
+      })
+    },
   })
 
   return (

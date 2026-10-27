@@ -78,6 +78,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clinic/visit-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Visit Form */
+        get: operations["clinics_api_visit_form"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/clinics/{slug}": {
         parameters: {
             query?: never;
@@ -314,6 +331,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/{patient_id}/extra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Extra
+         * @description Values of the clinic's patient fields, such as blood group.
+         */
+        put: operations["patients_api_update_extra"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patient_id}/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Condition
+         * @description Record a condition from the clinic's list, or one typed by hand.
+         */
+        post: operations["patients_api_add_condition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patient_id}/conditions/{condition_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Condition
+         * @description Change a condition's values or note, or mark it ended (or ongoing again).
+         */
+        put: operations["patients_api_update_condition"];
+        post?: never;
+        /**
+         * Remove Condition
+         * @description For an entry made by mistake. A condition that is over should be ended instead.
+         */
+        delete: operations["patients_api_remove_condition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patient_id}/family-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Family History */
+        post: operations["patients_api_add_family_history"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patient_id}/family-history/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Family History */
+        delete: operations["patients_api_remove_family_history"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/visits": {
         parameters: {
             query?: never;
@@ -343,24 +458,11 @@ export interface paths {
         };
         /** Get Visit */
         get: operations["visits_api_get_visit"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/visits/{visit_id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update Notes */
-        put: operations["visits_api_update_notes"];
+        /**
+         * Save Visit
+         * @description Save everything written in the visit. The web app saves as the doctor types.
+         */
+        put: operations["visits_api_save_visit"];
         post?: never;
         delete?: never;
         options?: never;
@@ -417,6 +519,88 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * ConditionDef
+         * @description A special condition on the clinic's list, with any fields of its own.
+         */
+        ConditionDef: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Fields */
+            fields?: components["schemas"]["FieldDef"][];
+            /**
+             * Highlight
+             * @default false
+             */
+            highlight: boolean;
+        };
+        /**
+         * FieldDef
+         * @description A clinic-defined field (D-0001).
+         *
+         *     Values are stored under the key, so a key never changes once values exist.
+         *     To retire a field, remove it: values already stored are kept.
+         */
+        FieldDef: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @default text
+             * @enum {string}
+             */
+            type: "number" | "text" | "date" | "choice" | "yes_no";
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Options */
+            options?: string[];
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Min Value */
+            min_value?: number | null;
+            /** Max Value */
+            max_value?: number | null;
+            /** Calculation */
+            calculation?: "pregnancy" | null;
+        };
+        /** RelationOut */
+        RelationOut: {
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "mother" | "father" | "sister" | "brother" | "daughter" | "son" | "grandparent" | "other";
+            /** Label */
+            label: string;
+        };
+        /**
+         * VisitFormOut
+         * @description What the visit screen needs from the clinic's settings.
+         */
+        VisitFormOut: {
+            /** Patient Fields */
+            patient_fields: components["schemas"]["FieldDef"][];
+            /** Visit Fields */
+            visit_fields: components["schemas"]["FieldDef"][];
+            /** Conditions */
+            conditions: components["schemas"]["ConditionDef"][];
+            /** Symptoms */
+            symptoms: string[];
+            /** Family Conditions */
+            family_conditions: string[];
+            /** Relations */
+            relations: components["schemas"]["RelationOut"][];
         };
         /** OpdWindowOut */
         OpdWindowOut: {
@@ -739,6 +923,222 @@ export interface components {
             /** Patient Id */
             patient_id: number;
         };
+        /** ConditionOut */
+        ConditionOut: {
+            /** Id */
+            id: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Values */
+            values: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+            /** Note */
+            note: string;
+            /** Ended On */
+            ended_on: string | null;
+            /** Highlight */
+            highlight: boolean;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Recorded By */
+            recorded_by: string;
+            pregnancy: components["schemas"]["PregnancyOut"] | null;
+        };
+        /** FamilyHistoryOut */
+        FamilyHistoryOut: {
+            /** Id */
+            id: number;
+            /** Condition */
+            condition: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "mother" | "father" | "sister" | "brother" | "daughter" | "son" | "grandparent" | "other";
+            /** Relation Label */
+            relation_label: string;
+            /** Note */
+            note: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Recorded By */
+            recorded_by: string;
+        };
+        FieldValue: boolean | number | string;
+        /**
+         * PatientRecordOut
+         * @description A patient as the visit screen shows them: details, fields and history.
+         */
+        PatientRecordOut: {
+            /** Id */
+            id: number;
+            /** Clinic Patient Id */
+            clinic_patient_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Date Of Birth
+             * Format: date
+             */
+            date_of_birth: string;
+            /** Dob Approximate */
+            dob_approximate: boolean;
+            /** Age */
+            age: string;
+            /** Gender */
+            gender: string;
+            /** Place */
+            place: string;
+            /** Phone */
+            phone: string;
+            /** Extra */
+            extra: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+            /** Conditions */
+            conditions: components["schemas"]["ConditionOut"][];
+            /** Family History */
+            family_history: components["schemas"]["FamilyHistoryOut"][];
+        };
+        /** PregnancyOut */
+        PregnancyOut: {
+            /**
+             * Lmp
+             * Format: date
+             */
+            lmp: string;
+            /** Weeks */
+            weeks: number;
+            /** Days */
+            days: number;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Warning */
+            warning: string;
+        };
+        /** PatientExtraIn */
+        PatientExtraIn: {
+            /** Extra */
+            extra: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+        };
+        /** ConditionIn */
+        ConditionIn: {
+            /**
+             * Key
+             * @default
+             */
+            key: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Values */
+            values?: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** ConditionUpdateIn */
+        ConditionUpdateIn: {
+            /** Values */
+            values?: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Ended On */
+            ended_on?: string | null;
+        };
+        /** FamilyHistoryIn */
+        FamilyHistoryIn: {
+            /** Condition */
+            condition: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "mother" | "father" | "sister" | "brother" | "daughter" | "son" | "grandparent" | "other";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** MedicineItem */
+        MedicineItem: {
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Dose
+             * @default
+             */
+            dose: string;
+            /**
+             * Frequency
+             * @default
+             */
+            frequency: string;
+            /**
+             * Timing
+             * @default
+             */
+            timing: string;
+            /**
+             * Duration
+             * @default
+             */
+            duration: string;
+        };
+        /**
+         * OrderItem
+         * @description A precaution, procedure or test.
+         */
+        OrderItem: {
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** PastVisitOut */
         PastVisitOut: {
             /** Id */
@@ -750,8 +1150,74 @@ export interface components {
             started_at: string;
             /** Status */
             status: string;
-            /** Notes */
+            /** Doctor Name */
+            doctor_name: string;
+            content: components["schemas"]["VisitContent"];
+        };
+        /** SymptomItem */
+        SymptomItem: {
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /** Name */
+            name: string;
+            /**
+             * Duration
+             * @default
+             */
+            duration: string;
+        };
+        /**
+         * VisitContent
+         * @description Everything the doctor writes in a visit, saved as a whole.
+         */
+        VisitContent: {
+            /** Extra */
+            extra?: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+            /** Symptoms */
+            symptoms?: components["schemas"]["SymptomItem"][];
+            /**
+             * Symptoms Note
+             * @default
+             */
+            symptoms_note: string;
+            /**
+             * Notes
+             * @default
+             */
             notes: string;
+            /** Medicines */
+            medicines?: components["schemas"]["MedicineItem"][];
+            /**
+             * Medicines Note
+             * @default
+             */
+            medicines_note: string;
+            /** Precautions */
+            precautions?: components["schemas"]["OrderItem"][];
+            /**
+             * Precautions Note
+             * @default
+             */
+            precautions_note: string;
+            /** Procedures */
+            procedures?: components["schemas"]["OrderItem"][];
+            /**
+             * Procedures Note
+             * @default
+             */
+            procedures_note: string;
+            /** Tests */
+            tests?: components["schemas"]["OrderItem"][];
+            /**
+             * Tests Note
+             * @default
+             */
+            tests_note: string;
         };
         /** VisitOut */
         VisitOut: {
@@ -766,11 +1232,12 @@ export interface components {
             started_at: string;
             /** Completed At */
             completed_at: string | null;
-            /** Notes */
-            notes: string;
+            /** Version */
+            version: number;
             /** Token Number */
             token_number: number | null;
-            patient: components["schemas"]["PatientOut"];
+            patient: components["schemas"]["PatientRecordOut"];
+            content: components["schemas"]["VisitContent"];
             /** Past Visits */
             past_visits: components["schemas"]["PastVisitOut"][];
         };
@@ -779,10 +1246,54 @@ export interface components {
             /** Token Id */
             token_id: number;
         };
-        /** VisitNotesIn */
-        VisitNotesIn: {
-            /** Notes */
+        /** VisitIn */
+        VisitIn: {
+            /** Extra */
+            extra?: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+            /** Symptoms */
+            symptoms?: components["schemas"]["SymptomItem"][];
+            /**
+             * Symptoms Note
+             * @default
+             */
+            symptoms_note: string;
+            /**
+             * Notes
+             * @default
+             */
             notes: string;
+            /** Medicines */
+            medicines?: components["schemas"]["MedicineItem"][];
+            /**
+             * Medicines Note
+             * @default
+             */
+            medicines_note: string;
+            /** Precautions */
+            precautions?: components["schemas"]["OrderItem"][];
+            /**
+             * Precautions Note
+             * @default
+             */
+            precautions_note: string;
+            /** Procedures */
+            procedures?: components["schemas"]["OrderItem"][];
+            /**
+             * Procedures Note
+             * @default
+             */
+            procedures_note: string;
+            /** Tests */
+            tests?: components["schemas"]["OrderItem"][];
+            /**
+             * Tests Note
+             * @default
+             */
+            tests_note: string;
+            /** Version */
+            version: number;
         };
     };
     responses: never;
@@ -870,6 +1381,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    clinics_api_visit_form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitFormOut"];
+                };
             };
         };
     };
@@ -1185,6 +1716,153 @@ export interface operations {
             };
         };
     };
+    patients_api_update_extra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientExtraIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientRecordOut"];
+                };
+            };
+        };
+    };
+    patients_api_add_condition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionOut"];
+                };
+            };
+        };
+    };
+    patients_api_update_condition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+                condition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionOut"];
+                };
+            };
+        };
+    };
+    patients_api_remove_condition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+                condition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patients_api_add_family_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FamilyHistoryIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyHistoryOut"];
+                };
+            };
+        };
+    };
+    patients_api_remove_family_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+                entry_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     visits_api_start_visit: {
         parameters: {
             query?: never;
@@ -1231,7 +1909,7 @@ export interface operations {
             };
         };
     };
-    visits_api_update_notes: {
+    visits_api_save_visit: {
         parameters: {
             query?: never;
             header?: never;
@@ -1242,7 +1920,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VisitNotesIn"];
+                "application/json": components["schemas"]["VisitIn"];
             };
         };
         responses: {

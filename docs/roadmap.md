@@ -17,7 +17,7 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | Slice | Covers ([requirements](requirements.md)) | Status |
 |---|---|---|
 | 1. Foundation and queue | Project setup, data model, staff login, QR join (Hindi and English), walk-ins, match checking, queue actions, waiting-room screen, patient status page (§1, §2) | done |
-| 2. Visit screen | Header, special conditions, family history, past records, the six sections, clinic-defined fields (§3) | — |
+| 2. Visit screen | Header, special conditions, family history, past records, the six sections, clinic-defined fields (§3), and the patient's name on their own phone's status page (§1) | done |
 | 3. Medicines and dose rules | Drug list, rule format, filled-in doses, trying rules on sample patients, banned-combination warning (§4) | — |
 | 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list (§3, §5) | — |
 | 5. Billing and hand-off | Cost, lock, cash collected, nurse task list (§6, §7) | — |
@@ -26,8 +26,6 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
 | 9. Activity log | DynamoDB (architecture) | — |
 | 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001) | — |
-
-**Queued for the next batch:** the patient's name on their own phone's status page (§1).
 
 ## Pre-release checklist
 

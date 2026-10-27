@@ -14,3 +14,4 @@ An accepted decision is never rewritten. A newer decision supersedes it, and the
 | [D-0006](0006-tech-stack.md) | Tech stack | 2026-10-23 | accepted (local development superseded by D-0007) |
 | [D-0007](0007-local-dev-environment.md) | A contained local development environment | 2026-10-23 | accepted |
 | [D-0008](0008-clinic-permissions.md) | The clinic chooses who may do some actions | 2026-10-24 | accepted |
+| [D-0009](0009-visit-record-storage.md) | How the visit record is stored and saved | 2026-10-25 | proposed |
