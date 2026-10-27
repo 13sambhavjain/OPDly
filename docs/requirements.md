@@ -26,6 +26,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 - Staff can add walk-ins at any time. A clinic can limit walk-ins to OPD hours too.
 - If a phone that already joined sends the same name again in the same session, the patient gets the same token back. Different names from one phone are allowed, so a parent can register several children.
 - The QR code is shown on a screen in the clinic and changes daily, with the day's code built in. A patient can also type the code by hand.
+  - Still to be decided after the doctor's review: keep the daily QR, or print one fixed QR and have patients type the day's code (or no code at all). A fixed QR with no code would let people join from home.
 - The doctor sees the queue with basic details and chooses who goes next. The doctor can optionally notify the patient, through a live status page on the patient's phone or a notification, or simply call the name.
 - The status page link shows only the token number, because links get forwarded. The patient's name appears only on the phone that filled in the form, read from that phone and never sent by the server, so a parent who registered several children can tell their tokens apart.
 - Every queue rule above is a clinic setting.
@@ -102,6 +103,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 - The clinic has internet. A basic offline mode is planned for later.
 - Only A4 printing is supported.
 - There is one clinic.
+- The screen showing the day's QR code is a staff phone with its own screen lock, operated by nurses or the doctor. It is logged in as staff, so it is never left unlocked where patients can use it. A screen left facing patients on its own (a mounted TV or tablet) would first need a display-only login.
 
 ## Glossary
 
