@@ -4,6 +4,7 @@ import { DisplayPage } from '@/pages/DisplayPage'
 import { JoinPage } from '@/pages/JoinPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { QueuePage } from '@/pages/QueuePage'
+import { SettingsPage } from '@/pages/SettingsPage'
 import { TokenStatusPage } from '@/pages/TokenStatusPage'
 import { VisitPage } from '@/pages/VisitPage'
 
@@ -21,6 +22,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <Navigate to="/queue" replace /> },
       { path: '/queue', element: <QueuePage /> },
       { path: '/visits/:visitId', element: <VisitPage /> },
+      { path: '/settings', element: <SettingsPage /> },
     ],
   },
   { element: <StaffLayout bare />, children: [{ path: '/display', element: <DisplayPage /> }] },

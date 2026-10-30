@@ -54,12 +54,30 @@ class PatientFormSettings(BaseModel):
     phone_required: bool = False
 
 
-class PermissionSettings(BaseModel):
-    """The lowest role allowed to do each action (D-0008). Higher roles always can."""
+RoleName = Literal["nurse", "doctor"]
 
-    call_patient: Literal["nurse", "doctor"] = "doctor"
-    start_visit: Literal["nurse", "doctor"] = "doctor"
-    open_close_joining: Literal["nurse", "doctor"] = "nurse"
+
+class PermissionSettings(BaseModel):
+    """The lowest role allowed to do each action (D-0008, D-0010). Higher roles always can.
+
+    Each description is the label the settings screen shows.
+    """
+
+    call_patient: RoleName = Field(default="doctor", description="Call a patient")
+    start_visit: RoleName = Field(default="doctor", description="Start a visit")
+    open_close_joining: RoleName = Field(
+        default="nurse", description="Open or close QR joining for the day"
+    )
+    write_visit: RoleName = Field(
+        default="doctor", description="Write in a visit: its sections and visit fields"
+    )
+    write_history: RoleName = Field(
+        default="doctor", description="Change special conditions and family history"
+    )
+    edit_patient: RoleName = Field(
+        default="nurse",
+        description="Correct a patient's details (name, date of birth, phone…) and patient fields",
+    )
 
 
 FieldType = Literal["number", "text", "date", "choice", "yes_no"]

@@ -1,55 +1,28 @@
 from datetime import date, datetime, time
 from typing import Literal
 
-from django.utils import timezone
 from ninja import Field, Schema
 from pydantic import field_validator, model_validator
 
-from patients.schemas import PatientOut
-from patients.services import normalize_phone
+from accounts.permissions import AllowedOut
+from patients.schemas import PatientDetailsIn, PatientOut
 
-GenderName = Literal["male", "female", "other"]
 TokenStatus = Literal[
     "waiting", "called", "in_visit", "done", "skipped", "missed", "cancelled", "expired"
 ]
 TokenAction = Literal["call", "skip", "miss", "requeue", "cancel"]
 
 
-class IntakeIn(Schema):
+class IntakeIn(PatientDetailsIn):
     """The patient details form, used by the QR form and for walk-ins."""
 
-    name: str = Field(min_length=1, max_length=200)
-    date_of_birth: date
-    dob_approximate: bool = False
-    gender: GenderName
-    place: str = Field(default="", max_length=200)
-    phone: str = Field(default="", max_length=20)
     visited_before: bool | None = None
     patient_id: str = Field(default="", max_length=20)
 
-    @field_validator("name", "place", "patient_id")
+    @field_validator("patient_id")
     @classmethod
-    def strip(cls, value: str) -> str:
+    def strip_id(cls, value: str) -> str:
         return " ".join(value.split())
-
-    @field_validator("phone")
-    @classmethod
-    def valid_phone(cls, value: str) -> str:
-        digits = normalize_phone(value)
-        if digits and len(digits) != 10:
-            raise ValueError("Enter a 10-digit mobile number.")
-        return digits
-
-    @model_validator(mode="after")
-    def plausible_birth_date(self):
-        today = timezone.localdate()
-        if self.date_of_birth > today:
-            raise ValueError("Date of birth can't be in the future.")
-        if today.year - self.date_of_birth.year > 120:
-            raise ValueError("Check the date of birth.")
-        if not self.name:
-            raise ValueError("Name is required.")
-        return self
 
     def to_intake(self, language: str = "") -> dict:
         data = self.model_dump(mode="json", include=set(IntakeIn.model_fields))
@@ -115,14 +88,6 @@ class QueueOut(Schema):
 
 
 JoiningMode = Literal["auto", "open", "closed"]
-
-
-class AllowedOut(Schema):
-    """What the logged-in user may do here, given the clinic's permission settings."""
-
-    call_patient: bool
-    start_visit: bool
-    open_close_joining: bool
 
 
 class QueueTodayOut(Schema):

@@ -34,7 +34,7 @@ flowchart LR
 - **Web app:** React + TypeScript, served as static files and installable as an app. One codebase covers all three roles. Screens are shown according to the user's role.
 - **Main backend (Django + Ninja):** the REST API, login and roles, the admin panel for back-office lists, prescription PDFs (WeasyPrint), and live queue events (server-sent events).
   - **Login:** Django sessions in a cookie, with a CSRF token on every write. Sessions last 90 days from last use ([D-0003](decisions/0003-login-v1.md)). "Log out other devices" ends every other session of that user.
-  - **Live updates:** until the server-sent events slice, screens poll the API every 5 seconds.
+  - **Live updates:** until the server-sent events slice, screens poll the API: the queue every 5 seconds, an open visit every 10 seconds.
 - **Extraction service (FastAPI):** takes jobs from SQS, reads the file from S3, runs the configured provider (a local model or an external service), and sends suggested fields back to the main backend. Suggestions stay unverified until the doctor confirms them.
 - **PostgreSQL:** all patient and clinic data, including clinic-defined fields and clinic settings (JSON columns). Every row carries a clinic ID. Name matching uses the `pg_trgm` extension.
 - **Redis:** queue state for live updates, rate limits on the public QR form (in use now), caching. Nothing in it is the only copy of anything.

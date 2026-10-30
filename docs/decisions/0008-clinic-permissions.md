@@ -1,7 +1,7 @@
 # D-0008: The clinic chooses who may do some actions
 
 - **Date:** 2026-10-24
-- **Status:** accepted
+- **Status:** accepted. Superseded in part by [D-0010](0010-more-clinic-permissions.md): who writes in a visit, and where permissions are changed.
 
 ## Context
 Roles are fixed: patient < nurse < doctor. Most clinics want only the doctor to call the next patient and start a visit, but in some a nurse calls patients in or starts the visit for the doctor. Opening and closing the QR form by hand (the doctor is late, or sees patients outside the usual hours) is done by the doctor in some clinics and by the desk staff in others.

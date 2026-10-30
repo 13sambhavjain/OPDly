@@ -25,3 +25,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Family history with the relative's relation.
   - Past visits show every section.
 - The patient's name on their own phone's status page, read from that phone only.
+- Three more clinic permissions (D-0010): writing in a visit, changing the patient's history, and correcting a patient's details. A Settings screen where a doctor changes every permission.
+- Staff can correct a patient's details from the queue or the visit screen.
+- A visit open on two devices combines their changes section by section, and refreshes every 10 seconds (D-0009).

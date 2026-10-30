@@ -95,6 +95,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clinic/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Permissions
+         * @description The lowest role allowed to do each action (D-0008, D-0010).
+         */
+        get: operations["clinics_api_permissions"];
+        /**
+         * Set Permissions
+         * @description A doctor changes who may do what. The admin panel can change them too.
+         */
+        put: operations["clinics_api_set_permissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/clinics/{slug}": {
         parameters: {
             query?: never;
@@ -323,7 +347,11 @@ export interface paths {
         };
         /** Get Patient */
         get: operations["patients_api_get_patient"];
-        put?: never;
+        /**
+         * Update Details
+         * @description Correct a patient's own details, such as a name typed wrongly on the QR form.
+         */
+        put: operations["patients_api_update_details"];
         post?: never;
         delete?: never;
         options?: never;
@@ -602,6 +630,33 @@ export interface components {
             /** Relations */
             relations: components["schemas"]["RelationOut"][];
         };
+        /** PermissionOut */
+        PermissionOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "call_patient" | "start_visit" | "open_close_joining" | "write_visit" | "write_history" | "edit_patient";
+            /** Label */
+            label: string;
+            /**
+             * Lowest Role
+             * @enum {string}
+             */
+            lowest_role: "nurse" | "doctor";
+            /**
+             * Default
+             * @enum {string}
+             */
+            default: "nurse" | "doctor";
+        };
+        /** PermissionsIn */
+        PermissionsIn: {
+            /** Permissions */
+            permissions: {
+                [key: string]: "nurse" | "doctor";
+            };
+        };
         /** OpdWindowOut */
         OpdWindowOut: {
             /**
@@ -710,7 +765,7 @@ export interface components {
         };
         /**
          * AllowedOut
-         * @description What the logged-in user may do here, given the clinic's permission settings.
+         * @description What the logged-in user may do, given the clinic's permission settings.
          */
         AllowedOut: {
             /** Call Patient */
@@ -719,6 +774,12 @@ export interface components {
             start_visit: boolean;
             /** Open Close Joining */
             open_close_joining: boolean;
+            /** Write Visit */
+            write_visit: boolean;
+            /** Write History */
+            write_history: boolean;
+            /** Edit Patient */
+            edit_patient: boolean;
         };
         /** PatientOut */
         PatientOut: {
@@ -922,6 +983,39 @@ export interface components {
         LinkIn: {
             /** Patient Id */
             patient_id: number;
+        };
+        /**
+         * PatientDetailsIn
+         * @description A patient's own details, as typed on the QR form or corrected by staff.
+         */
+        PatientDetailsIn: {
+            /** Name */
+            name: string;
+            /**
+             * Date Of Birth
+             * Format: date
+             */
+            date_of_birth: string;
+            /**
+             * Dob Approximate
+             * @default false
+             */
+            dob_approximate: boolean;
+            /**
+             * Gender
+             * @enum {string}
+             */
+            gender: "male" | "female" | "other";
+            /**
+             * Place
+             * @default
+             */
+            place: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
         };
         /** ConditionOut */
         ConditionOut: {
@@ -1234,6 +1328,7 @@ export interface components {
             completed_at: string | null;
             /** Version */
             version: number;
+            allowed: components["schemas"]["AllowedOut"];
             /** Token Number */
             token_number: number | null;
             patient: components["schemas"]["PatientRecordOut"];
@@ -1400,6 +1495,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitFormOut"];
+                };
+            };
+        };
+    };
+    clinics_api_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionOut"][];
+                };
+            };
+        };
+    };
+    clinics_api_set_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermissionsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionOut"][];
                 };
             };
         };
@@ -1704,6 +1843,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientOut"];
+                };
+            };
+        };
+    };
+    patients_api_update_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientDetailsIn"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

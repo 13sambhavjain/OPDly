@@ -136,6 +136,78 @@
         ]
       }
     },
+    "/api/clinic/permissions": {
+      "get": {
+        "operationId": "clinics_api_permissions",
+        "summary": "Permissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The lowest role allowed to do each action (D-0008, D-0010).",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_permissions",
+        "summary": "Set Permissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "A doctor changes who may do what. The admin panel can change them too.",
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermissionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/public/clinics/{slug}": {
       "get": {
         "operationId": "queues_api_public_clinic",
@@ -699,6 +771,52 @@
         "tags": [
           "patients"
         ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "patients_api_update_details",
+        "summary": "Update Details",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Correct a patient's own details, such as a name typed wrongly on the QR form.",
+        "tags": [
+          "patients"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientDetailsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -1431,6 +1549,80 @@
         "title": "VisitFormOut",
         "type": "object"
       },
+      "PermissionOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "call_patient",
+              "start_visit",
+              "open_close_joining",
+              "write_visit",
+              "write_history",
+              "edit_patient"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lowest_role": {
+            "enum": [
+              "nurse",
+              "doctor"
+            ],
+            "title": "Lowest Role",
+            "type": "string"
+          },
+          "default": {
+            "enum": [
+              "nurse",
+              "doctor"
+            ],
+            "type": "string",
+            "title": "Default"
+          }
+        },
+        "required": [
+          "action",
+          "label",
+          "lowest_role",
+          "default"
+        ],
+        "title": "PermissionOut",
+        "type": "object"
+      },
+      "PermissionsIn": {
+        "properties": {
+          "permissions": {
+            "additionalProperties": {
+              "enum": [
+                "nurse",
+                "doctor"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "call_patient",
+                "start_visit",
+                "open_close_joining",
+                "write_visit",
+                "write_history",
+                "edit_patient"
+              ]
+            },
+            "title": "Permissions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "title": "PermissionsIn",
+        "type": "object"
+      },
       "OpdWindowOut": {
         "properties": {
           "start": {
@@ -1650,7 +1842,7 @@
         "type": "object"
       },
       "AllowedOut": {
-        "description": "What the logged-in user may do here, given the clinic's permission settings.",
+        "description": "What the logged-in user may do, given the clinic's permission settings.",
         "properties": {
           "call_patient": {
             "title": "Call Patient",
@@ -1663,12 +1855,27 @@
           "open_close_joining": {
             "title": "Open Close Joining",
             "type": "boolean"
+          },
+          "write_visit": {
+            "title": "Write Visit",
+            "type": "boolean"
+          },
+          "write_history": {
+            "title": "Write History",
+            "type": "boolean"
+          },
+          "edit_patient": {
+            "title": "Edit Patient",
+            "type": "boolean"
           }
         },
         "required": [
           "call_patient",
           "start_visit",
-          "open_close_joining"
+          "open_close_joining",
+          "write_visit",
+          "write_history",
+          "edit_patient"
         ],
         "title": "AllowedOut",
         "type": "object"
@@ -2158,6 +2365,55 @@
           "patient_id"
         ],
         "title": "LinkIn",
+        "type": "object"
+      },
+      "PatientDetailsIn": {
+        "description": "A patient's own details, as typed on the QR form or corrected by staff.",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "date_of_birth": {
+            "format": "date",
+            "title": "Date Of Birth",
+            "type": "string"
+          },
+          "dob_approximate": {
+            "default": false,
+            "title": "Dob Approximate",
+            "type": "boolean"
+          },
+          "gender": {
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "place": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Place",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "date_of_birth",
+          "gender"
+        ],
+        "title": "PatientDetailsIn",
         "type": "object"
       },
       "ConditionOut": {
@@ -2794,6 +3050,9 @@
             "title": "Version",
             "type": "integer"
           },
+          "allowed": {
+            "$ref": "#/components/schemas/AllowedOut"
+          },
           "token_number": {
             "anyOf": [
               {
@@ -2825,6 +3084,7 @@
           "started_at",
           "completed_at",
           "version",
+          "allowed",
           "token_number",
           "patient",
           "content",

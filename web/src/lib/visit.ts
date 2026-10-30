@@ -25,6 +25,8 @@ export function useVisit(visitId: number) {
     queryKey: ['visit', visitId],
     queryFn: () =>
       unwrap(api.GET('/api/visits/{visit_id}', { params: { path: { visit_id: visitId } } })),
+    // Picks up what another device wrote; useVisitDraft merges it in.
+    refetchInterval: REFRESH_MS,
   })
 }
 
@@ -81,22 +83,100 @@ export type SaveStatus =
   | { kind: 'invalid'; message: string }
   /** The server refused the save. The next change tries again. */
   | { kind: 'error'; message: string }
-  /** Another device saved this visit first. Saving stops until the page is reloaded. */
+  /** Both devices changed the same part, or the visit was finished elsewhere. Saving stops. */
   | { kind: 'conflict'; message: string }
 
 // Wait this long after the last keystroke before saving.
 const SAVE_DELAY_MS = 1000
+// Check for changes made on another device this often.
+const REFRESH_MS = 10_000
+
+/** JSON with object keys sorted, so equal content always gives equal text. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  )
+}
+const same = (a: unknown, b: unknown) => canonical(a) === canonical(b)
+
+/** The parts of a visit that merge separately, named as the screen names them. */
+const PARTS: { keys: (keyof Content)[]; label: string }[] = [
+  { keys: ['symptoms', 'symptoms_note'], label: 'Symptoms' },
+  { keys: ['notes'], label: 'Analysis and notes' },
+  { keys: ['medicines', 'medicines_note'], label: 'Medicines' },
+  { keys: ['precautions', 'precautions_note'], label: 'Precautions' },
+  { keys: ['procedures', 'procedures_note'], label: 'Procedures' },
+  { keys: ['tests', 'tests_note'], label: 'Tests' },
+]
+
+type Merge = {
+  /** Puts the other device's changes into a draft. */
+  apply: (draft: Content) => Content
+  /** Parts both devices changed differently. */
+  clashes: string[]
+}
 
 /**
- * The doctor's working copy of a visit, saved automatically while they type.
+ * A three-way merge (D-0009). Both copies started from the same version:
+ * `sent` is it as this device sent it, `server` as the server returned it.
+ * A part (each section, and each visit field) that only the other device
+ * changed is taken from `theirs`. One that only this device changed is kept.
+ */
+function mergeVisit(
+  mine: Content,
+  sent: Content,
+  theirs: Content,
+  server: Content,
+  visitFields: FieldDef[],
+): Merge {
+  const taken: (keyof Content)[] = []
+  const takenFields: string[] = []
+  const clashes = new Set<string>()
+  const decide = (m: unknown, base: unknown, t: unknown, serverBase: unknown) => {
+    if (same(t, serverBase)) return 'keep'
+    return same(m, base) || same(m, t) ? 'take' : 'clash'
+  }
+  for (const part of PARTS) {
+    for (const key of part.keys) {
+      const choice = decide(mine[key], sent[key], theirs[key], server[key])
+      if (choice === 'take') taken.push(key)
+      if (choice === 'clash') clashes.add(part.label)
+    }
+  }
+  for (const key of new Set([...Object.keys(theirs.extra), ...Object.keys(server.extra)])) {
+    const choice = decide(mine.extra[key], sent.extra[key], theirs.extra[key], server.extra[key])
+    if (choice === 'take') takenFields.push(key)
+    if (choice === 'clash') clashes.add(visitFields.find((f) => f.key === key)?.label ?? key)
+  }
+  return {
+    clashes: [...clashes],
+    apply: (draft) => {
+      const next: Content = { ...draft, extra: { ...draft.extra } }
+      for (const key of taken) (next as Record<string, unknown>)[key] = theirs[key]
+      for (const key of takenFields) {
+        if (theirs.extra[key] === undefined) delete next.extra[key]
+        else next.extra[key] = theirs.extra[key]
+      }
+      return next
+    },
+  }
+}
+
+/**
+ * The working copy of a visit, saved automatically while someone types.
  *
  * `invalid` is a message about a field that can't be saved yet (or null).
  * `save()` sends any unsaved changes now and resolves to true once nothing is
  * left unsaved; use it before finishing the visit or leaving the page.
+ *
+ * When another device saved in between, its changes are merged in part by
+ * part, and the save is tried again (D-0009).
  */
 export function useVisitDraft(visit: Visit, visitFields: FieldDef[], invalid: string | null) {
   const queryClient = useQueryClient()
-  const serialize = (content: Content) => JSON.stringify(toSaved(content, visitFields))
+  const serialize = (content: Content) => canonical(toSaved(content, visitFields))
   const [draft, setDraft] = useState(() => fullContent(visit.content))
   const [savedText, setSavedText] = useState(() => serialize(fullContent(visit.content)))
   const [saving, setSaving] = useState(false)
@@ -104,48 +184,105 @@ export function useVisitDraft(visit: Visit, visitFields: FieldDef[], invalid: st
 
   // Refs hold values the save code reads later, without causing a re-render.
   const latest = useRef(draft)
-  const savedRef = useRef(savedText)
-  const version = useRef(visit.version)
-  const stopped = useRef(false)
   const fields = useRef(visitFields)
-  // Saves run one after another: each waits for the previous one to finish.
+  const version = useRef(visit.version)
+  // The version both devices last agreed on: as this device sent it, and as
+  // the server returned it.
+  const sent = useRef(toSaved(fullContent(visit.content), visitFields))
+  const server = useRef(fullContent(visit.content))
+  const stopped = useRef(false)
+  // Saves and merges run one after another: each waits for the previous one.
   const queue = useRef<Promise<boolean>>(Promise.resolve(true))
+
+  const stop = useCallback((message: string) => {
+    stopped.current = true
+    setFailure({ kind: 'conflict', message })
+  }, [])
+
+  /** Take in a newer version saved elsewhere. False when saving has to stop. */
+  const absorb = useCallback(
+    (remote: Visit): boolean => {
+      if (stopped.current) return false
+      if (remote.version <= version.current) return true
+      if (remote.status !== 'in_progress') {
+        stop('This visit was finished on another device.')
+        return false
+      }
+      const theirs = fullContent(remote.content)
+      const mine = toSaved(latest.current, fields.current)
+      const merge = mergeVisit(mine, sent.current, theirs, server.current, fields.current)
+      if (merge.clashes.length > 0) {
+        stop(
+          `${merge.clashes.join(', ')} changed on another device as well. ` +
+            'Reload to see the latest.',
+        )
+        return false
+      }
+      version.current = remote.version
+      server.current = theirs
+      sent.current = toSaved(theirs, fields.current)
+      const text = canonical(sent.current)
+      setSavedText(text)
+      latest.current = merge.apply(latest.current)
+      setDraft(merge.apply)
+      queryClient.setQueryData(['visit', visit.id], remote)
+      return true
+    },
+    [queryClient, stop, visit.id],
+  )
 
   const save = useCallback(() => {
     queue.current = queue.current.then(async () => {
-      const content = toSaved(latest.current, fields.current)
-      const text = JSON.stringify(content)
-      if (text === savedRef.current) return true
-      if (stopped.current) return false
-      setSaving(true)
-      try {
-        const saved = await unwrap(
-          api.PUT('/api/visits/{visit_id}', {
-            params: { path: { visit_id: visit.id } },
-            body: { ...content, version: version.current },
-          }),
-        )
-        version.current = saved.version
-        savedRef.current = text
-        setSavedText(text)
-        setFailure(null)
-        queryClient.setQueryData(['visit', visit.id], saved)
-        return true
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Not saved.'
-        if (error instanceof ApiError && error.status === 409) {
-          stopped.current = true
-          setFailure({ kind: 'conflict', message })
-        } else {
-          setFailure({ kind: 'error', message })
+      // A save that lost to another device merges and tries again, a few times at most.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (stopped.current) return false
+        const content = toSaved(latest.current, fields.current)
+        if (same(content, sent.current)) return true
+        setSaving(true)
+        try {
+          const saved = await unwrap(
+            api.PUT('/api/visits/{visit_id}', {
+              params: { path: { visit_id: visit.id } },
+              body: { ...content, version: version.current },
+            }),
+          )
+          version.current = saved.version
+          sent.current = content
+          server.current = fullContent(saved.content)
+          setSavedText(canonical(content))
+          setFailure(null)
+          queryClient.setQueryData(['visit', visit.id], saved)
+          return true
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Not saved.'
+          if (!(error instanceof ApiError && error.status === 409)) {
+            setFailure({ kind: 'error', message })
+            return false
+          }
+          // Someone else saved first, or finished the visit: fetch it and merge.
+          const remote = await unwrap(
+            api.GET('/api/visits/{visit_id}', { params: { path: { visit_id: visit.id } } }),
+          ).catch(() => null)
+          if (!remote || !absorb(remote)) {
+            if (!stopped.current) stop(message)
+            return false
+          }
+        } finally {
+          setSaving(false)
         }
-        return false
-      } finally {
-        setSaving(false)
       }
+      return false
     })
     return queue.current
-  }, [queryClient, visit.id])
+  }, [absorb, queryClient, stop, visit.id])
+
+  // The visit is refetched every few seconds (useVisit). A newer version from
+  // another device is merged in, after any save already under way.
+  useEffect(() => {
+    if (visit.version > version.current) {
+      queue.current = queue.current.then(() => absorb(visit))
+    }
+  }, [absorb, visit])
 
   const dirty = serialize(draft) !== savedText
 

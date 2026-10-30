@@ -7,7 +7,7 @@ from ninja import Router, Status
 from ninja.errors import HttpError
 from ninja.throttling import AnonRateThrottle
 
-from accounts.permissions import allowed_actions
+from accounts.permissions import allowed_out
 from accounts.security import nurse_auth
 from clinics.models import Clinic
 from patients.models import Patient
@@ -17,7 +17,6 @@ from patients.services import MatchQuery, age_display, find_candidates
 from . import services
 from .models import Token
 from .schemas import (
-    AllowedOut,
     CandidateOut,
     DisplayOut,
     JoinIn,
@@ -190,7 +189,7 @@ def queue_today(request: HttpRequest, queue_id: int | None = None):
         is_open=services.joining_open(state),
         joining=state.day.joining,
         within_hours=services.is_open(state.settings, state.now_local),
-        allowed=AllowedOut(**allowed_actions(request.auth)),
+        allowed=allowed_out(request.auth),
         tokens=[token_out(t, today) for t in tokens],
     )
 

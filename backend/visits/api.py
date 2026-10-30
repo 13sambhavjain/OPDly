@@ -4,8 +4,8 @@ from django.utils import timezone
 from ninja import Router, Status
 from ninja.errors import HttpError
 
-from accounts.models import Role
-from accounts.permissions import can
+from accounts.models import Role, User
+from accounts.permissions import allowed_out, can
 from accounts.security import doctor_auth, nurse_auth
 from patients.schemas import patient_record_out
 from queues import services as queue_services
@@ -20,7 +20,7 @@ router = Router(tags=["visits"], auth=nurse_auth)
 PAST_VISITS = 20
 
 
-def visit_out(visit: Visit) -> VisitOut:
+def visit_out(visit: Visit, user: User) -> VisitOut:
     clinic = visit.patient.clinic
     past = (
         Visit.objects.filter(clinic_id=visit.clinic_id, patient=visit.patient)
@@ -35,6 +35,7 @@ def visit_out(visit: Visit) -> VisitOut:
         started_at=visit.started_at,
         completed_at=visit.completed_at,
         version=visit.version,
+        allowed=allowed_out(user),
         token_number=visit.token.number if visit.token else None,
         patient=patient_record_out(visit.patient, clinic),
         content=services.content_out(visit),
@@ -83,29 +84,33 @@ def start_visit(request: HttpRequest, data: StartVisitIn):
         doctor=user if user.has_role(Role.DOCTOR) else None,
         started_by=user,
     )
-    return Status(201, visit_out(visit))
+    return Status(201, visit_out(visit, user))
 
 
 @router.get("/{visit_id}", response=VisitOut)
 def get_visit(request: HttpRequest, visit_id: int):
-    return visit_out(_visit(request, visit_id))
+    return visit_out(_visit(request, visit_id), request.auth)
 
 
-@router.put("/{visit_id}", response=VisitOut, auth=doctor_auth)
+@router.put("/{visit_id}", response=VisitOut)
 def save_visit(request: HttpRequest, visit_id: int, data: VisitIn):
     """Save everything written in the visit. The web app saves as the doctor types."""
+    user = request.auth
+    if not can(user, "write_visit"):
+        raise HttpError(403, "You don't have permission to write in a visit.")
     visit = _visit(request, visit_id, for_update=True)
     if visit.status != Visit.Status.IN_PROGRESS:
         raise HttpError(409, "This visit is finished.")
     # The doctor who writes in a visit a nurse started becomes its doctor (D-0008).
-    visit.doctor = visit.doctor or request.auth
+    if visit.doctor is None and user.has_role(Role.DOCTOR):
+        visit.doctor = user
     try:
         services.save_content(visit, data, request.auth.clinic.get_settings())
     except services.StaleVersion:
         raise HttpError(
             409, "This visit was changed on another device. Reload to see the latest."
         ) from None
-    return visit_out(visit)
+    return visit_out(visit, request.auth)
 
 
 @router.post("/{visit_id}/finish", response=VisitOut, auth=doctor_auth)
@@ -123,4 +128,4 @@ def finish_visit(request: HttpRequest, visit_id: int):
     if visit.token:
         visit.token.status = Token.Status.DONE
         visit.token.save(update_fields=["status", "updated_at"])
-    return visit_out(visit)
+    return visit_out(visit, request.auth)

@@ -13,7 +13,14 @@ This document is the source of truth for what version 1 does. The reasons behind
 ## Roles
 
 - Three roles: **patient < nurse < doctor**. A higher role can do everything a lower role can, but not the other way round.
-- A clinic can choose the lowest role allowed to call a patient, start a visit, or open and close QR joining. See [D-0008](decisions/0008-clinic-permissions.md).
+- A clinic chooses the lowest role allowed for these actions ([D-0008](decisions/0008-clinic-permissions.md), [D-0010](decisions/0010-more-clinic-permissions.md)). Defaults are in brackets:
+  - call a patient (doctor)
+  - start a visit (doctor)
+  - open and close QR joining (nurse)
+  - write in a visit (doctor)
+  - change special conditions and family history (doctor)
+  - correct a patient's details and patient fields (nurse)
+- Finishing a visit is always the doctor's. A doctor changes the permissions on the Settings screen.
 - Login in version 1 is described in [D-0003](decisions/0003-login-v1.md).
 
 ## 1. Queue
@@ -37,6 +44,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 - Phone is optional by default, and a clinic can make it required.
 - The form is available in **Hindi and English**.
 - **Matching:** OPDly finds possible earlier records and shows them **only to staff**. A nurse confirms the match. Records are never merged automatically. See [D-0002](decisions/0002-patient-matching.md).
+- Staff can correct a patient's details (name, date of birth, gender, place, phone) from the queue or the visit screen. The patient ID never changes.
 - **Patient ID:** each patient gets an internal clinic ID, never an Aadhaar number. It is printed on prescriptions (also as a QR code) so the next visit is quick.
 
 ## 3. Visit screen
@@ -54,8 +62,8 @@ This document is the source of truth for what version 1 does. The reasons behind
   - precautions
   - procedures
   - tests
-- The visit is saved as the doctor types. If it was changed on another device in the meantime, the screen says so and asks to reload, instead of overwriting either copy.
-- Only the doctor writes in a visit and in the patient's history. Nurses can read them.
+- The visit is saved as people type. If a doctor and a nurse change different sections at the same time, both changes are kept. If they change the same section, the screen says so and asks to reload, instead of overwriting either copy. See [D-0009](decisions/0009-visit-record-storage.md).
+- Who may write in a visit and in the patient's history is a clinic permission (see Roles). Everyone on staff can read them.
 - **Prescription sets:** the doctor's own sets, starting from a ready-made list the doctor can edit. Sets are suggested by symptom tags the doctor assigns. There is also "repeat last prescription".
 
 ## 4. Medicines and dose rules

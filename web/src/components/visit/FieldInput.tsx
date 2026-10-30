@@ -110,6 +110,15 @@ function NumberInput({
   // The text as typed, so "62." can sit on screen while the stored value stays 62.
   const [text, setText] = useState(value === undefined ? '' : String(value))
   const [problem, setProblem] = useState<string | null>(null)
+  // When the value changes from outside (merged in from another device), show
+  // it. Adjusting state during render like this is React's pattern for
+  // "reset some state when a prop changes".
+  const [shown, setShown] = useState(value)
+  if (value !== shown) {
+    setShown(value)
+    const typed = text.trim() === '' ? undefined : Number(text)
+    if (typed !== value) setText(value === undefined ? '' : String(value))
+  }
 
   function change(next: string) {
     setText(next)

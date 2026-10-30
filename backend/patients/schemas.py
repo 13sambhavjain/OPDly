@@ -1,17 +1,55 @@
 from datetime import date, datetime
 from typing import Literal
 
+from django.utils import timezone
 from ninja import Field, Schema
+from pydantic import field_validator, model_validator
 
 from clinics.fields import FieldValue, pregnancy_from_lmp
 from clinics.models import Clinic
 
 from .models import FamilyHistory, Patient, PatientCondition
-from .services import age_display
+from .services import age_display, normalize_phone
 
+GenderName = Literal["male", "female", "other"]
 RelationName = Literal[
     "mother", "father", "sister", "brother", "daughter", "son", "grandparent", "other"
 ]
+
+
+class PatientDetailsIn(Schema):
+    """A patient's own details, as typed on the QR form or corrected by staff."""
+
+    name: str = Field(min_length=1, max_length=200)
+    date_of_birth: date
+    dob_approximate: bool = False
+    gender: GenderName
+    place: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=20)
+
+    @field_validator("name", "place")
+    @classmethod
+    def strip(cls, value: str) -> str:
+        return " ".join(value.split())
+
+    @field_validator("phone")
+    @classmethod
+    def valid_phone(cls, value: str) -> str:
+        digits = normalize_phone(value)
+        if digits and len(digits) != 10:
+            raise ValueError("Enter a 10-digit mobile number.")
+        return digits
+
+    @model_validator(mode="after")
+    def plausible_birth_date(self):
+        today = timezone.localdate()
+        if self.date_of_birth > today:
+            raise ValueError("Date of birth can't be in the future.")
+        if today.year - self.date_of_birth.year > 120:
+            raise ValueError("Check the date of birth.")
+        if not self.name:
+            raise ValueError("Name is required.")
+        return self
 
 
 class PatientOut(Schema):

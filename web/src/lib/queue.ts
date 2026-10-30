@@ -101,3 +101,19 @@ export function usePatientSearch(q: string) {
     enabled: text.length >= 2,
   })
 }
+
+/** Correct a patient's own details. Everything showing the patient refetches. */
+export function useUpdatePatient() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Schemas['PatientDetailsIn'] }) =>
+      unwrap(api.PUT('/api/patients/{patient_id}', { params: { path: { patient_id: id } }, body })),
+    onSuccess: () =>
+      Promise.all(
+        ['queue', 'visit', 'patients'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+    onError: (error) => toast.error(error.message),
+  })
+}

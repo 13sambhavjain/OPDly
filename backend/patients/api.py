@@ -4,7 +4,8 @@ from django.utils import timezone
 from ninja import Router, Status
 from ninja.errors import HttpError
 
-from accounts.security import doctor_auth, nurse_auth
+from accounts.permissions import Action, can
+from accounts.security import nurse_auth
 from clinics.fields import FieldError, merge_values, missing_required
 
 from .models import FamilyHistory, Patient, PatientCondition
@@ -14,6 +15,7 @@ from .schemas import (
     ConditionUpdateIn,
     FamilyHistoryIn,
     FamilyHistoryOut,
+    PatientDetailsIn,
     PatientExtraIn,
     PatientOut,
     PatientRecordOut,
@@ -31,6 +33,12 @@ def _patient(request: HttpRequest, patient_id: int) -> Patient:
     return get_object_or_404(Patient, pk=patient_id, clinic=request.auth.clinic)
 
 
+def _require(request: HttpRequest, action: Action):
+    """Refuse unless the clinic lets this user's role do the action (D-0010)."""
+    if not can(request.auth, action):
+        raise HttpError(403, "You don't have permission to do this.")
+
+
 @router.get("", response=list[PatientOut])
 def list_patients(request: HttpRequest, q: str = ""):
     """Search by name, phone or patient ID."""
@@ -46,9 +54,22 @@ def get_patient(request: HttpRequest, patient_id: int):
     return patient_out(patient, clinic.local_now().date())
 
 
-@router.put("/{patient_id}/extra", response=PatientRecordOut, auth=doctor_auth)
+@router.put("/{patient_id}", response=PatientOut)
+def update_details(request: HttpRequest, patient_id: int, data: PatientDetailsIn):
+    """Correct a patient's own details, such as a name typed wrongly on the QR form."""
+    _require(request, "edit_patient")
+    clinic = request.auth.clinic
+    patient = _patient(request, patient_id)
+    for field, value in data.model_dump().items():
+        setattr(patient, field, value)
+    patient.save()
+    return patient_out(patient, clinic.local_now().date())
+
+
+@router.put("/{patient_id}/extra", response=PatientRecordOut)
 def update_extra(request: HttpRequest, patient_id: int, data: PatientExtraIn):
     """Values of the clinic's patient fields, such as blood group."""
+    _require(request, "edit_patient")
     clinic = request.auth.clinic
     patient = _patient(request, patient_id)
     fields = clinic.get_settings().extra_fields.patient
@@ -70,9 +91,10 @@ def _condition(request: HttpRequest, patient_id: int, condition_id: int) -> Pati
     )
 
 
-@router.post("/{patient_id}/conditions", response={201: ConditionOut}, auth=doctor_auth)
+@router.post("/{patient_id}/conditions", response={201: ConditionOut})
 def add_condition(request: HttpRequest, patient_id: int, data: ConditionIn):
     """Record a condition from the clinic's list, or one typed by hand."""
+    _require(request, "write_history")
     clinic = request.auth.clinic
     patient = _patient(request, patient_id)
     ongoing = PatientCondition.objects.filter(
@@ -110,11 +132,12 @@ def add_condition(request: HttpRequest, patient_id: int, data: ConditionIn):
     return Status(201, condition_out(entry, clinic, clinic.local_now().date()))
 
 
-@router.put("/{patient_id}/conditions/{condition_id}", response=ConditionOut, auth=doctor_auth)
+@router.put("/{patient_id}/conditions/{condition_id}", response=ConditionOut)
 def update_condition(
     request: HttpRequest, patient_id: int, condition_id: int, data: ConditionUpdateIn
 ):
     """Change a condition's values or note, or mark it ended (or ongoing again)."""
+    _require(request, "write_history")
     clinic = request.auth.clinic
     entry = _condition(request, patient_id, condition_id)
     today = clinic.local_now().date()
@@ -132,9 +155,10 @@ def update_condition(
     return condition_out(entry, clinic, today)
 
 
-@router.delete("/{patient_id}/conditions/{condition_id}", response={204: None}, auth=doctor_auth)
+@router.delete("/{patient_id}/conditions/{condition_id}", response={204: None})
 def remove_condition(request: HttpRequest, patient_id: int, condition_id: int):
     """For an entry made by mistake. A condition that is over should be ended instead."""
+    _require(request, "write_history")
     entry = _condition(request, patient_id, condition_id)
     entry.removed_at = timezone.now()
     entry.removed_by = request.auth
@@ -145,8 +169,9 @@ def remove_condition(request: HttpRequest, patient_id: int, condition_id: int):
 # Family history -------------------------------------------------------------
 
 
-@router.post("/{patient_id}/family-history", response={201: FamilyHistoryOut}, auth=doctor_auth)
+@router.post("/{patient_id}/family-history", response={201: FamilyHistoryOut})
 def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistoryIn):
+    _require(request, "write_history")
     clinic = request.auth.clinic
     patient = _patient(request, patient_id)
     condition = " ".join(data.condition.split())
@@ -172,8 +197,9 @@ def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistor
     return Status(201, family_history_out(entry))
 
 
-@router.delete("/{patient_id}/family-history/{entry_id}", response={204: None}, auth=doctor_auth)
+@router.delete("/{patient_id}/family-history/{entry_id}", response={204: None})
 def remove_family_history(request: HttpRequest, patient_id: int, entry_id: int):
+    _require(request, "write_history")
     entry = get_object_or_404(
         FamilyHistory,
         pk=entry_id,

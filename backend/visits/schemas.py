@@ -5,6 +5,7 @@ from uuid import UUID
 from ninja import Field, Schema
 from pydantic import BeforeValidator
 
+from accounts.permissions import AllowedOut
 from clinics.fields import FieldValue
 from patients.schemas import PatientRecordOut
 
@@ -82,6 +83,8 @@ class VisitOut(Schema):
     started_at: datetime
     completed_at: datetime | None
     version: int
+    # What the logged-in user may do here (D-0010).
+    allowed: AllowedOut
     token_number: int | None
     patient: PatientRecordOut
     content: VisitContent

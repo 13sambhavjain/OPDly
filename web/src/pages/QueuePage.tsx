@@ -2,6 +2,7 @@ import { Ellipsis, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Schemas } from '@/api/client'
+import { EditPatientDialog } from '@/components/EditPatientDialog'
 import { JoiningControl } from '@/components/JoiningControl'
 import { MatchDialog } from '@/components/MatchDialog'
 import { WalkInDialog } from '@/components/WalkInDialog'
@@ -22,6 +23,7 @@ export function QueuePage() {
   const queue = useQueueToday()
   const [matching, setMatching] = useState<number | null>(null)
   const [addingWalkIn, setAddingWalkIn] = useState(false)
+  const [editing, setEditing] = useState<Schemas['PatientOut'] | null>(null)
 
   if (!queue.data) return <p className="text-muted-foreground">Loading queue…</p>
 
@@ -40,6 +42,7 @@ export function QueuePage() {
       token={token}
       allowed={allowed}
       onCheckRecord={() => setMatching(token.id)}
+      onEditPatient={() => setEditing(token.patient)}
     />
   )
 
@@ -93,6 +96,12 @@ export function QueuePage() {
       )}
 
       <MatchDialog tokenId={matching} onClose={() => setMatching(null)} />
+      <EditPatientDialog
+        // A fresh form for each patient opened.
+        key={editing?.id}
+        patient={editing}
+        onClose={() => setEditing(null)}
+      />
       <WalkInDialog
         open={addingWalkIn}
         onClose={() => setAddingWalkIn(false)}
@@ -117,10 +126,12 @@ function TokenRow({
   token,
   allowed,
   onCheckRecord,
+  onEditPatient,
 }: {
   token: Token
   allowed: Schemas['AllowedOut']
   onCheckRecord: () => void
+  onEditPatient: () => void
 }) {
   const navigate = useNavigate()
   const action = useTokenAction()
@@ -138,6 +149,9 @@ function TokenRow({
   if (status === 'waiting' || status === 'called') menu.push({ label: 'Skip for now', run: () => act('skip') })
   if (['waiting', 'called', 'skipped', 'missed'].includes(status)) {
     menu.push({ label: 'Cancel token', run: () => act('cancel') })
+  }
+  if (token.patient && allowed.edit_patient) {
+    menu.push({ label: 'Correct patient details', run: onEditPatient })
   }
 
   return (

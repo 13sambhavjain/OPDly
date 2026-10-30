@@ -11,6 +11,7 @@ OPDly runs in the browser and can be installed as an app.
 **Status:** the prototype is being built in slices, with made-up data. The first two slices work end to end:
 - staff login, patients joining the queue by QR code in Hindi or English, walk-ins, checking returning patients against earlier records, and the doctor's queue
 - the visit screen: the patient's special conditions (such as pregnancy weeks and due date), family history, past visits, the clinic's own fields, and the six sections of a visit, saved as the doctor types
+- correcting a patient's details, and a Settings screen where the doctor chooses who may do what
 
 See the [roadmap](docs/roadmap.md) for the slices still to come, and [development](docs/development.md) to run it.
 

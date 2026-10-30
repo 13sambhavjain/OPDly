@@ -1,7 +1,8 @@
-import { AlertCircle, ArrowLeft, Check, LoaderCircle } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, LoaderCircle, Pencil } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { EditPatientDialog } from '@/components/EditPatientDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -41,9 +42,10 @@ export function VisitPage() {
   if (error) return <p className="text-destructive">{error.message}</p>
   if (!visit.data || !form.data || !me) return <p className="text-muted-foreground">Loading…</p>
 
-  const isDoctor = atLeast(me.role, 'doctor')
-  const editable = isDoctor && visit.data.status === 'in_progress'
-  const { patient } = visit.data
+  // The clinic decides who may write what (D-0010); the visit says what this user may do.
+  const { allowed, patient } = visit.data
+  const editable = allowed.write_visit && visit.data.status === 'in_progress'
+  const canFinish = atLeast(me.role, 'doctor')
 
   return (
     <div className="grid gap-6">
@@ -51,13 +53,18 @@ export function VisitPage() {
         <ArrowLeft className="size-4" /> Queue
       </Link>
 
-      <VisitHeader visit={visit.data} form={form.data} />
+      <VisitHeader visit={visit.data} form={form.data} canEdit={allowed.edit_patient} />
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="grid gap-6 lg:col-span-2">
           {editable ? (
             // key: a different visit starts a fresh draft.
-            <VisitEditor key={visit.data.id} visit={visit.data} form={form.data} />
+            <VisitEditor
+              key={visit.data.id}
+              visit={visit.data}
+              form={form.data}
+              canFinish={canFinish}
+            />
           ) : (
             <Card>
               <CardHeader>
@@ -71,18 +78,23 @@ export function VisitPage() {
         </div>
 
         <div className="grid gap-6">
-          <ConditionsCard visitId={visitId} patient={patient} form={form.data} canEdit={isDoctor} />
+          <ConditionsCard
+            visitId={visitId}
+            patient={patient}
+            form={form.data}
+            canEdit={allowed.write_history}
+          />
           <FamilyHistoryCard
             visitId={visitId}
             patient={patient}
             form={form.data}
-            canEdit={isDoctor}
+            canEdit={allowed.write_history}
           />
           <PatientFieldsCard
             visitId={visitId}
             patient={patient}
             form={form.data}
-            canEdit={isDoctor}
+            canEdit={allowed.edit_patient}
           />
           <PastVisits visit={visit.data} form={form.data} />
         </div>
@@ -92,9 +104,18 @@ export function VisitPage() {
 }
 
 /** Name, age, gender and ID, with the patient's ongoing conditions beside them. */
-function VisitHeader({ visit, form }: { visit: Visit; form: VisitForm }) {
+function VisitHeader({
+  visit,
+  form,
+  canEdit,
+}: {
+  visit: Visit
+  form: VisitForm
+  canEdit: boolean
+}) {
   const { patient } = visit
   const ongoing = patient.conditions.filter((c) => !c.ended_on)
+  const [editing, setEditing] = useState(false)
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
@@ -111,7 +132,13 @@ function VisitHeader({ visit, form }: { visit: Visit; form: VisitForm }) {
         <Badge variant={visit.status === 'in_progress' ? 'default' : 'secondary'}>
           {visit.status === 'in_progress' ? 'In progress' : 'Finished'}
         </Badge>
+        {canEdit && (
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Pencil /> Correct details
+          </Button>
+        )}
       </div>
+      {editing && <EditPatientDialog patient={patient} onClose={() => setEditing(false)} />}
       {ongoing.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {ongoing.map((c) => {
@@ -135,7 +162,15 @@ function VisitHeader({ visit, form }: { visit: Visit; form: VisitForm }) {
 const FREQUENCIES = ['1-0-1', '1-0-0', '0-0-1', '1-1-1', '0-1-0', 'SOS']
 const TIMINGS = ['After food', 'Before food', 'With food', 'At bedtime', 'Empty stomach']
 
-function VisitEditor({ visit, form }: { visit: Visit; form: VisitForm }) {
+function VisitEditor({
+  visit,
+  form,
+  canFinish,
+}: {
+  visit: Visit
+  form: VisitForm
+  canFinish: boolean
+}) {
   const navigate = useNavigate()
   // Fields whose typed text can't be saved yet, with the reason.
   const [problems, setProblems] = useState<Record<string, string>>({})
@@ -312,13 +347,19 @@ function VisitEditor({ visit, form }: { visit: Visit; form: VisitForm }) {
 
       <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t bg-background px-4 py-3 sm:mx-0 sm:rounded-lg sm:border">
         <SaveState status={status} onRetry={save} />
-        <Button
-          className="ml-auto"
-          disabled={finish.isPending || status.kind === 'conflict'}
-          onClick={finishVisit}
-        >
-          Finish visit
-        </Button>
+        {canFinish ? (
+          <Button
+            className="ml-auto"
+            disabled={finish.isPending || status.kind === 'conflict'}
+            onClick={finishVisit}
+          >
+            Finish visit
+          </Button>
+        ) : (
+          <span className="ml-auto text-sm text-muted-foreground">
+            The doctor finishes the visit.
+          </span>
+        )}
       </div>
     </>
   )

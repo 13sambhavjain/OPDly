@@ -6,6 +6,7 @@ import pytest
 
 from accounts.models import Role
 from conftest import ApiClient, make_clinic, make_patient, make_user
+from visits.models import Visit
 
 pytestmark = pytest.mark.usefixtures("opd_time")
 
@@ -254,3 +255,18 @@ def test_visit_form_lists_the_clinics_fields(nurse_client, clinic):
     assert form["symptoms"] == ["Itching"]
     # Other lists keep their defaults.
     assert "Diabetes" in form["family_conditions"]
+
+
+def test_clinic_can_let_nurses_write_in_a_visit(nurse_client, doctor_client, clinic):
+    patient = make_patient(clinic, 2)
+    token_id = nurse_client.post_json("/queue/tokens", {"patient_id": patient.pk}).data["id"]
+    clinic.settings = {"permissions": {"write_visit": "nurse", "start_visit": "nurse"}}
+    clinic.save()
+    visit = nurse_client.post_json("/visits", {"token_id": token_id}).data
+    response = save(nurse_client, visit, extra={"weight": 58})
+    assert response.status_code == 200
+    # A nurse writing doesn't make the visit hers; only a doctor becomes its doctor.
+    assert Visit.objects.get(pk=visit["id"]).doctor is None
+    # Finishing stays with the doctor.
+    assert nurse_client.post_json(f"/visits/{visit['id']}/finish").status_code == 403
+    assert doctor_client.post_json(f"/visits/{visit['id']}/finish").status_code == 200

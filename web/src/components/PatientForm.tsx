@@ -58,10 +58,26 @@ function makeSchema(t: Strings, phoneRequired: boolean, askCode: boolean) {
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>
 
-function toIntake(v: FormValues): Intake {
+/** Whole years between a yyyy-mm-dd date and today. */
+function yearsSince(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const [ty, tm, td] = todayIso().split('-').map(Number)
+  return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0)
+}
+
+function toIntake(v: FormValues, initial?: Intake): Intake {
+  let dateOfBirth = v.knowsOnlyAge ? yearsAgo(Number(v.age)) : v.date_of_birth
+  // Correcting a record: an approximate age left as it was keeps its stored date.
+  if (
+    v.knowsOnlyAge &&
+    initial?.dob_approximate &&
+    Number(v.age) === yearsSince(initial.date_of_birth)
+  ) {
+    dateOfBirth = initial.date_of_birth
+  }
   return {
     name: v.name,
-    date_of_birth: v.knowsOnlyAge ? yearsAgo(Number(v.age)) : v.date_of_birth,
+    date_of_birth: dateOfBirth,
     dob_approximate: v.knowsOnlyAge,
     gender: v.gender as Intake['gender'],
     place: v.place,
@@ -80,9 +96,20 @@ type Props = {
   submitLabel: string
   onSubmit: (intake: Intake, code: string) => void
   footer?: ReactNode
+  /** Correcting an existing record: the form starts from it and has no patient ID box. */
+  initial?: Intake
 }
 
-export function PatientForm({ t, phoneRequired, publicForm, busy, submitLabel, onSubmit, footer }: Props) {
+export function PatientForm({
+  t,
+  phoneRequired,
+  publicForm,
+  busy,
+  submitLabel,
+  onSubmit,
+  footer,
+  initial,
+}: Props) {
   const {
     register,
     control,
@@ -92,13 +119,13 @@ export function PatientForm({ t, phoneRequired, publicForm, busy, submitLabel, o
     resolver: zodResolver(makeSchema(t, phoneRequired, Boolean(publicForm))),
     defaultValues: {
       code: publicForm?.initialCode ?? '',
-      name: '',
-      knowsOnlyAge: false,
-      date_of_birth: '',
-      age: '',
-      gender: '',
-      place: '',
-      phone: '',
+      name: initial?.name ?? '',
+      knowsOnlyAge: initial?.dob_approximate ?? false,
+      date_of_birth: initial && !initial.dob_approximate ? initial.date_of_birth : '',
+      age: initial?.dob_approximate ? String(yearsSince(initial.date_of_birth)) : '',
+      gender: initial?.gender ?? '',
+      place: initial?.place ?? '',
+      phone: initial?.phone ?? '',
       visited_before: '',
       patient_id: '',
     },
@@ -110,7 +137,7 @@ export function PatientForm({ t, phoneRequired, publicForm, busy, submitLabel, o
     <form
       className="grid gap-5"
       noValidate
-      onSubmit={handleSubmit((values) => onSubmit(toIntake(values), values.code))}
+      onSubmit={handleSubmit((values) => onSubmit(toIntake(values, initial), values.code))}
     >
       {publicForm && (
         <Field label={t.code} help={t.codeHelp} error={errors.code?.message} htmlFor="code">
@@ -211,7 +238,7 @@ export function PatientForm({ t, phoneRequired, publicForm, busy, submitLabel, o
         </Field>
       )}
 
-      {(!publicForm || visitedBefore === 'yes') && (
+      {((!publicForm && !initial) || visitedBefore === 'yes') && (
         <Field label={t.patientId} help={t.patientIdHelp} optional={t.optional} htmlFor="pid">
           <Input id="pid" autoComplete="off" {...register('patient_id')} />
         </Field>

@@ -25,7 +25,7 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 7. Live updates | Server-sent events through Redis in place of polling (§1) | — |
 | 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
 | 9. Activity log | DynamoDB (architecture) | — |
-| 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001) | — |
+| 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001). Permissions are already on the Settings screen (D-0010) | — |
 
 ## Pre-release checklist
 

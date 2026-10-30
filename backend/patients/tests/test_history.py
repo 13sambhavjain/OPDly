@@ -181,16 +181,21 @@ def test_patient_fields(doctor_client, patient, record):
     assert doctor_client.put_json(url, {"extra": {"blood_group": "Z"}}).status_code == 422
 
 
-def test_nurses_read_history_but_dont_write_it(nurse_client, patient, record):
+def test_by_default_nurses_read_history_but_dont_write_it(nurse_client, patient, record):
     assert add(nurse_client, patient, key="asthma").status_code == 403
-    url = f"/patients/{patient.pk}"
-    assert (
-        nurse_client.post_json(
-            f"{url}/family-history", {"condition": "Diabetes", "relation": "father"}
-        ).status_code
-        == 403
-    )
-    assert nurse_client.put_json(f"{url}/extra", {"extra": {}}).status_code == 403
+    url = f"/patients/{patient.pk}/family-history"
+    body = {"condition": "Diabetes", "relation": "father"}
+    assert nurse_client.post_json(url, body).status_code == 403
+
+
+def test_clinic_can_let_nurses_write_history(nurse_client, patient, clinic, record):
+    clinic.settings = {"permissions": {"write_history": "nurse"}}
+    clinic.save()
+    assert add(nurse_client, patient, key="asthma").status_code == 201
+    url = f"/patients/{patient.pk}/family-history"
+    body = {"condition": "Diabetes", "relation": "father"}
+    assert nurse_client.post_json(url, body).status_code == 201
+    assert record()["conditions"][0]["recorded_by"] == "nurse"
 
 
 def test_another_clinics_patient_is_not_found(patient):
