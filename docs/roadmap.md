@@ -33,7 +33,11 @@ The prototype is built one slice at a time. Each slice works end to end before t
 - "Ended" stays on the record; "delete" removes an entry for real.
 - Finished visits keep a copy of the patient's history as it was.
 
-First confirm with the user the two points D-0009 marks *to confirm*: deleting for real, and the copy kept by finished visits.
+Open questions, raised on 2026-10-30, to settle before building:
+1. **An allergy deleted by mistake** stops warning, with no undo. Possible guards: an undo for a few seconds, and a "removed since the last visit" line made by comparing with the last visit's copy.
+2. **Renaming a list item** renames it on every current record. That is right for fixing the wording, and wrong for changing the meaning; changing the meaning should mean a new item.
+3. **Visits never finished get no copy**, for example when the patient leaves halfway. This is tied to how long a visit lasts (slice 4 or 5).
+4. **A wrong-patient entry** stays in old visits' copies until an administrator removes it. Medical records usually mark such entries "entered in error" rather than erase them.
 
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - **How long a visit lasts (slice 4 or 5).** One visit could cover the patient's whole stay in the OPD that day, for example going for a test and coming back with the result. A "New visit" button would start a separate one. Also decide how a visit changes after test results come back: reopened the same day, or an addendum later.

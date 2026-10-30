@@ -1,7 +1,7 @@
 # D-0009: How the visit record is stored and saved
 
 - **Date:** 2026-10-25, revised 2026-10-27 (merging changes from another device) and 2026-10-30 (the user's review)
-- **Status:** proposed. The user reviewed it on 2026-10-30. Two points (marked *to confirm*) are interpretations of that review, and the user confirms them at the start of the slice 2 follow-up. Parts marked *to build* are decided but not built yet.
+- **Status:** accepted on 2026-10-30, after the user's review. Parts marked *to build* are decided but not built yet; they are the slice 2 follow-up in the [roadmap](../roadmap.md).
 
 ## In short
 - OPDly is built for one clinic. Every rule is still read through the clinic, so making a fixed rule into a clinic setting later is a small change.
@@ -27,8 +27,8 @@ The visit screen needs the fields and lists from [D-0001](0001-clinic-configurab
 ### Patient history
 - Special conditions and family history are rows on the patient, not on a visit.
 - *To build:* a condition picked from the list points at the list item by its key, and shows the item's current name. Renaming "Thyroid disorder" to "Hypothyroidism" renames it everywhere on the current record. The name is also kept with the row, for when the item has since been removed from the list. A condition typed by hand keeps its own name.
-- *To build, to confirm:* a condition that is over is marked **ended** and stays on the record as past. One added by mistake is **deleted** for real. This replaces the "marked removed but kept" rule of the first version.
-- *To build, to confirm:* when a visit is finished, it keeps a copy of the patient's conditions, family history and patient fields as they were. Old visits show what the doctor saw, even after the current record changes or an entry is deleted. Only an administrator can change or erase those copies, for example for a request to erase a patient's data.
+- *To build:* a condition that is over is marked **ended** and stays on the record as past. One added by mistake is **deleted** for real. This replaces the "marked removed but kept" rule of the first version.
+- *To build:* when a visit is finished, it keeps a copy of the patient's conditions, family history and patient fields as they were. Old visits show what the doctor saw, even after the current record changes or an entry is deleted. Only an administrator can change or erase those copies, for example for a request to erase a patient's data.
 
 ### Saving a visit
 - Everything written in a visit is saved as one document, with a version number that goes up by one on every save. A version is like a commit number, but the history of each save isn't kept. Who changed what and when goes into the activity log (roadmap slice 9), recorded at meaningful points rather than on every autosave.
