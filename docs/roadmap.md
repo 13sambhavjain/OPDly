@@ -17,15 +17,29 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | Slice | Covers ([requirements](requirements.md)) | Status |
 |---|---|---|
 | 1. Foundation and queue | Project setup, data model, staff login, QR join (Hindi and English), walk-ins, match checking, queue actions, waiting-room screen, patient status page (§1, §2) | done |
-| 2. Visit screen | Header, special conditions, family history, past records, the six sections, clinic-defined fields (§3), and the patient's name on their own phone's status page (§1) | done |
+| 2. Visit screen | Header, special conditions, family history, past records, the six sections, clinic-defined fields (§3), and the patient's name on their own phone's status page (§1) | done, with a follow-up queued below |
 | 3. Medicines and dose rules | Drug list, rule format, filled-in doses, trying rules on sample patients, banned-combination warning (§4) | — |
-| 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list (§3, §5) | — |
-| 5. Billing and hand-off | Cost, lock, cash collected, nurse task list (§6, §7) | — |
+| 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list (§3, §5). Also decide how long a visit lasts (below) | — |
+| 5. Billing and hand-off | Cost, lock, cash collected, nurse task list (§6, §7). Also passing a patient or a section to someone (below) | — |
 | 6. Prescription output | A4 PDF (§8) | — |
-| 7. Live updates | Server-sent events through Redis in place of polling (§1) | — |
+| 7. Live updates | Server-sent events through Redis in place of polling (§1). Also asking for a section someone else is editing (below) | — |
 | 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
-| 9. Activity log | DynamoDB (architecture) | — |
+| 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
 | 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001). Permissions are already on the Settings screen (D-0010) | — |
+
+**Queued for the next batch: the slice 2 follow-up**, before slice 3, from the user's review of [D-0009](decisions/0009-visit-record-storage.md) on 2026-10-30:
+- Numbers stored with their unit; temperature in °C by default, switchable to °F on the screen.
+- Conditions from the list show the list's current name.
+- "Ended" stays on the record; "delete" removes an entry for real.
+- Finished visits keep a copy of the patient's history as it was.
+
+First confirm with the user the two points D-0009 marks *to confirm*: deleting for real, and the copy kept by finished visits.
+
+**Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
+- **How long a visit lasts (slice 4 or 5).** One visit could cover the patient's whole stay in the OPD that day, for example going for a test and coming back with the result. A "New visit" button would start a separate one. Also decide how a visit changes after test results come back: reopened the same day, or an addendum later.
+- **Passing a patient or a section to someone (slice 5).** A doctor or nurse sends a patient, or one section, to another staff member for attention, with a notification. This builds on the nurse task list.
+- **One device edits a section at a time (slice 7).** The screen shows who is editing which section. Someone else can ask for it, and it passes over when the editor agrees or stops typing. Until then, two devices editing different sections are merged (D-0009).
+- **A visit's history (slice 9).** Record who changed what at meaningful points (finish, reopen, amend) rather than on every autosave.
 
 ## Pre-release checklist
 
@@ -37,7 +51,7 @@ The main duties apply from about May 2027. A proposal to start them earlier had 
 - [ ] Encryption in transit and at rest; access control by role
 - [ ] An activity log kept for at least one year
 - [ ] A breach-response process: report within 72 hours
-- [ ] A way to handle requests to see, correct or erase a patient's data
+- [ ] A way to handle requests to see, correct or erase a patient's data, including the copies kept by finished visits ([D-0009](decisions/0009-visit-record-storage.md))
 - [ ] A published contact point for data questions
 - [ ] A written agreement between the clinic (data fiduciary) and whoever hosts OPDly (data processor)
 - [ ] If an external extraction service gets real data: patient notice and the provider's data terms ([D-0004](decisions/0004-automatic-assistance-scope.md))
