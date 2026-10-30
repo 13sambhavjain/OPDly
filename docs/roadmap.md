@@ -31,13 +31,15 @@ The prototype is built one slice at a time. Each slice works end to end before t
 - Numbers stored with their unit; temperature in °C by default, switchable to °F on the screen.
 - Conditions from the list show the list's current name.
 - "Ended" stays on the record; "delete" removes an entry for real.
-- Finished visits keep a copy of the patient's history as it was.
+- How past visits show the patient's history: copies or references (open, question 3 below).
+- Discarding an unfinished visit (proposed, question 5).
 
-Open questions, raised on 2026-10-30, to settle before building:
-1. **An allergy deleted by mistake** stops warning, with no undo. Possible guards: an undo for a few seconds, and a "removed since the last visit" line made by comparing with the last visit's copy.
-2. **Renaming a list item** renames it on every current record. That is right for fixing the wording, and wrong for changing the meaning; changing the meaning should mean a new item.
-3. **Visits never finished get no copy**, for example when the patient leaves halfway. This is tied to how long a visit lasts (slice 4 or 5).
-4. **A wrong-patient entry** stays in old visits' copies until an administrator removes it. Medical records usually mark such entries "entered in error" rather than erase them.
+Questions raised on 2026-10-30, and where they stand:
+1. **Deleting an entry (decided):** no undo. Delete asks for confirmation, with a warning that the entry is gone for good, everywhere. A condition that is over is marked ended (resolved) instead. There is no "removed since the last visit" line.
+2. **Renaming a list item (decided):** renaming is only for fixing the wording. A new meaning needs a new item, and the old one is retired. The settings screen (slice 10) warns "used on N patients".
+3. **Copies or references (open):** the user asked why finished visits would keep copies rather than point at the patient's record. Recommended: drop the copies, and have each past visit show the history as it stood on its date, worked out from each entry's "added on" and "ended on" dates. That changes D-0009, so it needs a new decision first.
+4. **Wrong-patient entries:** no longer an issue if deleting removes an entry everywhere.
+5. **Discarding an unfinished visit (proposed):** the patient leaves after the visit was started, without a checkup. A "Discard visit" action for unfinished visits would delete the visit and send the token back to "missed". A patient who leaves before the visit starts already has "Cancel token" and "Missed".
 
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - **How long a visit lasts (slice 4 or 5).** One visit could cover the patient's whole stay in the OPD that day, for example going for a test and coming back with the result. A "New visit" button would start a separate one. Also decide how a visit changes after test results come back: reopened the same day, or an addendum later.
