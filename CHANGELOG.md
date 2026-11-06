@@ -33,6 +33,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A special condition from the clinic's list shows the list's current name.
   - Past visits show the special conditions and family history as they stood on the visit's date, including pregnancy weeks on that date.
   - An unfinished visit can be discarded when the patient leaves before the checkup. Its token goes back to "missed".
+- Prototype slice 3: medicines and dose rules (D-0012, proposed).
+  - The clinic's medicine list, with generic ingredients, a usual dose and instructions, kept in the admin panel for now, and an optional starter list of common OPD medicines (names and strengths only).
+  - Dose rules: conditions on age, gender, special conditions and clinic fields lead to a fixed dose or a dose per kg (rounded, with a maximum), and can add a warning. A rule that needs a value not recorded asks for it instead of falling through. When no rule fits, the usual dose applies.
+  - A Medicines screen shows each medicine's rules in words and tries them, drafts included, on sample patients or one the doctor describes. Only a doctor makes a rule live; a changed rule goes back to draft.
+  - Picking a medicine in a visit fills in its dose, with how it was worked out, and the rest of its instructions. A different suggestion later is offered with a button, never applied by itself.
+  - A loud, never-blocking warning for medicines with the ingredients of a banned fixed-dose combination, which a clinic can turn off. The list itself is empty until a maintained source is chosen.
 
 ### Changed
 - Deleting a special condition or a family history entry now deletes it for good, after a confirmation, and from past visits too (D-0011). A condition that is over is marked ended instead. Entries that were marked removed before are deleted.

@@ -36,6 +36,8 @@ class OrderItem(Schema):
 
 
 class MedicineItem(OrderItem):
+    # The medicine on the clinic's list, or None for one typed by hand.
+    drug_id: int | None = None
     dose: Line = Field(default="", max_length=100)
     frequency: Line = Field(default="", max_length=100)
     timing: Line = Field(default="", max_length=100)
@@ -67,6 +69,12 @@ class VisitIn(VisitContent):
 
 class StartVisitIn(Schema):
     token_id: int
+
+
+class DoseSuggestionsIn(Schema):
+    drug_ids: list[int] = Field(max_length=50)
+    # The visit fields as they are on screen, which may not be saved yet.
+    extra: dict[str, FieldValue] = Field(default_factory=dict)
 
 
 class PastVisitOut(Schema):

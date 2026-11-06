@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ConditionsCard } from '@/components/visit/ConditionsCard'
 import { FamilyHistoryCard } from '@/components/visit/FamilyHistoryCard'
 import { FieldInput } from '@/components/visit/FieldInput'
+import { MedicinesSection } from '@/components/visit/MedicinesSection'
 import { PatientFieldsCard } from '@/components/visit/PatientFieldsCard'
 import { type Column, RowsSection } from '@/components/visit/RowsSection'
 import { VisitSummary } from '@/components/visit/VisitSummary'
@@ -22,7 +23,6 @@ import {
   type Content,
   fullContent,
   isEmpty,
-  type Medicine,
   type Order,
   pregnancyText,
   type SaveStatus,
@@ -177,9 +177,6 @@ function VisitHeader({
   )
 }
 
-const FREQUENCIES = ['1-0-1', '1-0-0', '0-0-1', '1-1-1', '0-1-0', 'SOS']
-const TIMINGS = ['After food', 'Before food', 'With food', 'At bedtime', 'Empty stomach']
-
 function VisitEditor({
   visit,
   form,
@@ -254,14 +251,6 @@ function VisitEditor({
     { key: 'name', label: 'Symptom', suggestions: form.symptoms },
     { key: 'duration', label: 'Since', placeholder: 'Since (e.g. 3 days)', className: 'w-44' },
   ]
-  const medicineColumns: Column<Medicine>[] = [
-    { key: 'name', label: 'Medicine' },
-    { key: 'dose', label: 'Dose', className: 'w-20' },
-    { key: 'frequency', label: 'How often', suggestions: FREQUENCIES, className: 'w-24' },
-    { key: 'timing', label: 'When', suggestions: TIMINGS, className: 'w-32' },
-    { key: 'duration', label: 'For how long', className: 'w-28' },
-    { key: 'note', label: 'Note', className: 'w-full' },
-  ]
   const orderColumns = (label: string): Column<Order>[] => [
     { key: 'name', label },
     { key: 'note', label: 'Note', className: 'w-full sm:w-56' },
@@ -329,13 +318,10 @@ function VisitEditor({
         </CardContent>
       </Card>
 
-      <RowsSection
-        id="medicines"
-        title="Medicines"
+      <MedicinesSection
+        visitId={visit.id}
         rows={draft.medicines}
-        columns={medicineColumns}
-        blank={{ name: '', dose: '', frequency: '', timing: '', duration: '', note: '' }}
-        addLabel="Add medicine"
+        extra={draft.extra}
         note={draft.medicines_note}
         onRows={set('medicines')}
         onNote={set('medicines_note')}

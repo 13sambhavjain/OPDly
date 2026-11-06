@@ -223,7 +223,12 @@ class ExtraFieldSettings(BaseModel):
 
 
 class ConditionDef(BaseModel):
-    """A special condition on the clinic's list, with any fields of its own."""
+    """A special condition on the clinic's list, with any fields of its own.
+
+    Patients' conditions point at it by key and show its current label, so
+    renaming the label is only for fixing its wording. A new meaning needs a
+    new key (D-0009).
+    """
 
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*$", max_length=40)
     label: str = Field(min_length=1, max_length=60)
@@ -324,6 +329,51 @@ class ListSettings(BaseModel):
         return next((c for c in self.conditions if c.key == key), None) if key else None
 
 
+class SamplePatient(BaseModel):
+    """A made-up patient that dose rules are tried on before they go live (D-0001)."""
+
+    label: str = Field(min_length=1, max_length=60)
+    age_years: int = Field(ge=0, le=120)
+    # Months on top of the years, for babies.
+    age_months: int = Field(default=0, ge=0, le=11)
+    gender: Literal["male", "female", "other"]
+    # Left out to show what a rule does when the weight isn't recorded.
+    weight_kg: float | None = Field(default=None, gt=0, le=300)
+    # Keys of special conditions on the clinic's list, e.g. pregnancy.
+    conditions: list[str] = Field(default_factory=list)
+
+
+def _default_sample_patients() -> list[SamplePatient]:
+    return [
+        SamplePatient(label="Baby", age_years=0, age_months=6, gender="female", weight_kg=7),
+        SamplePatient(label="Small child", age_years=3, gender="male", weight_kg=14),
+        SamplePatient(label="Child", age_years=8, gender="female", weight_kg=25),
+        SamplePatient(label="Child, weight not recorded", age_years=5, gender="male"),
+        SamplePatient(label="Adult", age_years=35, gender="male", weight_kg=70),
+        SamplePatient(
+            label="Pregnant woman",
+            age_years=27,
+            gender="female",
+            weight_kg=58,
+            conditions=["pregnancy"],
+        ),
+        SamplePatient(
+            label="Older adult with kidney disease",
+            age_years=70,
+            gender="male",
+            weight_kg=60,
+            conditions=["kidney_disease"],
+        ),
+    ]
+
+
+class MedicineSettings(BaseModel):
+    # Warn when a medicine on the clinic's list has the ingredients of a
+    # banned fixed-dose combination. The warning never blocks.
+    banned_combination_warning: bool = True
+    sample_patients: list[SamplePatient] = Field(default_factory=_default_sample_patients)
+
+
 class ClinicSettings(BaseModel):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     patient_form: PatientFormSettings = Field(default_factory=PatientFormSettings)
@@ -332,3 +382,4 @@ class ClinicSettings(BaseModel):
     # A list given here replaces the default list as a whole.
     extra_fields: ExtraFieldSettings = Field(default_factory=ExtraFieldSettings)
     lists: ListSettings = Field(default_factory=ListSettings)
+    medicines: MedicineSettings = Field(default_factory=MedicineSettings)

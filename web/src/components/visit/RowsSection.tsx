@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -30,6 +30,8 @@ type Props<Row extends BaseRow> = {
   addLabel: string
   onRows: (rows: Row[]) => void
   onNote: (note: string) => void
+  /** Shown under a row, e.g. the medicine's suggested dose. */
+  below?: (row: Row) => ReactNode
 }
 
 /**
@@ -50,6 +52,7 @@ export function RowsSection<Row extends BaseRow>({
   addLabel,
   onRows,
   onNote,
+  below,
 }: Props<Row>) {
   // The row just added, so its first box can take the cursor.
   const [focusUid, setFocusUid] = useState<string | null>(null)
@@ -114,6 +117,7 @@ export function RowsSection<Row extends BaseRow>({
               {unnamed && (
                 <p className="text-xs text-destructive">Add a name, or this row won't be saved.</p>
               )}
+              {below?.(row)}
             </div>
           )
         })}

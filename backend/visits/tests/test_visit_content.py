@@ -68,7 +68,7 @@ def test_doctor_saves_every_section(doctor_client, visit):
     assert content["symptoms"][0]["name"] == "Fever"
     assert content["symptoms_note"] == "Worse at night"
     assert content["notes"] == "Viral fever likely."
-    assert content["medicines"] == [{**medicine, "note": ""}]
+    assert content["medicines"] == [{**medicine, "note": "", "drug_id": None}]
     assert content["precautions"][0]["name"] == "Plenty of fluids"
     assert content["procedures"][0]["note"] == "In the clinic"
     assert content["tests"][0]["name"] == "CBC"

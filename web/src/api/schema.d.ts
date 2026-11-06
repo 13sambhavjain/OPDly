@@ -510,6 +510,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/visits/{visit_id}/dose-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dose Suggestions
+         * @description What each medicine's live rules (or its defaults) fill in for this patient (D-0012).
+         *
+         *     The web app sends the visit fields as they are on screen, so a weight just
+         *     typed counts before it is saved. Nothing is saved here.
+         */
+        post: operations["visits_api_dose_suggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/visits/{visit_id}/finish": {
         parameters: {
             query?: never;
@@ -521,6 +544,88 @@ export interface paths {
         put?: never;
         /** Finish Visit */
         post: operations["visits_api_finish_visit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicines/drugs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Drugs
+         * @description The clinic's medicines. Visits offer the active ones.
+         */
+        get: operations["medicines_api_list_drugs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicines/drugs/{drug_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Drug
+         * @description A medicine with its dose rules, in words.
+         */
+        get: operations["medicines_api_get_drug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicines/drugs/{drug_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Rules
+         * @description Try a medicine's rules, drafts included, on sample patients (D-0001).
+         *
+         *     Nothing is saved. Visits only ever use live rules.
+         */
+        post: operations["medicines_api_try_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicines/rules/{rule_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Rule Status
+         * @description Make a rule live after trying it, or take it back to draft. Doctors only.
+         */
+        put: operations["medicines_api_set_rule_status"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -563,6 +668,10 @@ export interface components {
         /**
          * ConditionDef
          * @description A special condition on the clinic's list, with any fields of its own.
+         *
+         *     Patients' conditions point at it by key and show its current label, so
+         *     renaming the label is only for fixing its wording. A new meaning needs a
+         *     new key (D-0009).
          */
         ConditionDef: {
             /** Key */
@@ -1225,6 +1334,8 @@ export interface components {
              * @default
              */
             note: string;
+            /** Drug Id */
+            drug_id?: number | null;
             /**
              * Dose
              * @default
@@ -1425,6 +1536,231 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** DoseSuggestionOut */
+        DoseSuggestionOut: {
+            /** Dose */
+            dose: string;
+            /** Frequency */
+            frequency: string;
+            /** Timing */
+            timing: string;
+            /** Duration */
+            duration: string;
+            /** Note */
+            note: string;
+            /** Explanation */
+            explanation: string;
+            /** Warning */
+            warning: string;
+            /** Message */
+            message: string;
+            /** Missing */
+            missing: string[];
+            /** Rule Id */
+            rule_id: number | null;
+            /** Rule Position */
+            rule_position: number | null;
+            /** Rule Status */
+            rule_status: string;
+            /** Drug Id */
+            drug_id: number;
+            /** Banned Warning */
+            banned_warning: string;
+        };
+        /** DoseSuggestionsIn */
+        DoseSuggestionsIn: {
+            /** Drug Ids */
+            drug_ids: number[];
+            /** Extra */
+            extra?: {
+                [key: string]: components["schemas"]["FieldValue"];
+            };
+        };
+        /** DrugOut */
+        DrugOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Form */
+            form: string;
+            /** Form Label */
+            form_label: string;
+            /** Ingredients */
+            ingredients: components["schemas"]["Ingredient"][];
+            /** Dose Unit */
+            dose_unit: string;
+            /** Mg Per Unit */
+            mg_per_unit: number | null;
+            /** Round To */
+            round_to: number;
+            /** Dose */
+            dose: string;
+            /** Frequency */
+            frequency: string;
+            /** Timing */
+            timing: string;
+            /** Duration */
+            duration: string;
+            /** Precautions */
+            precautions: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Banned Warning */
+            banned_warning: string;
+            /** Live Rules */
+            live_rules: number;
+            /** Draft Rules */
+            draft_rules: number;
+        };
+        /**
+         * Ingredient
+         * @description A generic name and its strength in the medicine, e.g. Paracetamol, 250 mg/5 ml.
+         */
+        Ingredient: {
+            /** Name */
+            name: string;
+            /**
+             * Strength
+             * @default
+             */
+            strength: string;
+        };
+        /** DrugDetailOut */
+        DrugDetailOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Form */
+            form: string;
+            /** Form Label */
+            form_label: string;
+            /** Ingredients */
+            ingredients: components["schemas"]["Ingredient"][];
+            /** Dose Unit */
+            dose_unit: string;
+            /** Mg Per Unit */
+            mg_per_unit: number | null;
+            /** Round To */
+            round_to: number;
+            /** Dose */
+            dose: string;
+            /** Frequency */
+            frequency: string;
+            /** Timing */
+            timing: string;
+            /** Duration */
+            duration: string;
+            /** Precautions */
+            precautions: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Banned Warning */
+            banned_warning: string;
+            /** Live Rules */
+            live_rules: number;
+            /** Draft Rules */
+            draft_rules: number;
+            /** Rules */
+            rules: components["schemas"]["RuleOut"][];
+        };
+        /** RuleOut */
+        RuleOut: {
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Status */
+            status: string;
+            /** Conditions */
+            conditions: {
+                [key: string]: unknown;
+            }[];
+            /** When */
+            when: string;
+            /** Then */
+            then: string;
+            /** Note */
+            note: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Problem */
+            problem: string;
+        };
+        /**
+         * SamplePatient
+         * @description A made-up patient that dose rules are tried on before they go live (D-0001).
+         */
+        SamplePatient: {
+            /** Label */
+            label: string;
+            /** Age Years */
+            age_years: number;
+            /**
+             * Age Months
+             * @default 0
+             */
+            age_months: number;
+            /**
+             * Gender
+             * @enum {string}
+             */
+            gender: "male" | "female" | "other";
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Conditions */
+            conditions?: string[];
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Dose */
+            dose: string;
+            /** Frequency */
+            frequency: string;
+            /** Timing */
+            timing: string;
+            /** Duration */
+            duration: string;
+            /** Note */
+            note: string;
+            /** Explanation */
+            explanation: string;
+            /** Warning */
+            warning: string;
+            /** Message */
+            message: string;
+            /** Missing */
+            missing: string[];
+            /** Rule Id */
+            rule_id: number | null;
+            /** Rule Position */
+            rule_position: number | null;
+            /** Rule Status */
+            rule_status: string;
+        };
+        /** TryOut */
+        TryOut: {
+            sample: components["schemas"]["SamplePatient"];
+            suggestion: components["schemas"]["SuggestionOut"];
+        };
+        /** TryIn */
+        TryIn: {
+            /** Samples */
+            samples?: components["schemas"]["SamplePatient"][] | null;
+        };
+        /** RuleStatusIn */
+        RuleStatusIn: {
+            status: components["schemas"]["Status"];
+        };
+        /**
+         * Status
+         * @enum {string}
+         */
+        Status: "draft" | "live";
     };
     responses: never;
     parameters: never;
@@ -2155,6 +2491,32 @@ export interface operations {
             };
         };
     };
+    visits_api_dose_suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoseSuggestionsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoseSuggestionOut"][];
+                };
+            };
+        };
+    };
     visits_api_finish_visit: {
         parameters: {
             query?: never;
@@ -2173,6 +2535,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+        };
+    };
+    medicines_api_list_drugs: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugOut"][];
+                };
+            };
+        };
+    };
+    medicines_api_get_drug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugDetailOut"];
+                };
+            };
+        };
+    };
+    medicines_api_try_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TryIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TryOut"][];
+                };
+            };
+        };
+    };
+    medicines_api_set_rule_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleStatusIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleOut"];
                 };
             };
         };

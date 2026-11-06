@@ -18,14 +18,14 @@ The prototype is built one slice at a time. Each slice works end to end before t
 |---|---|---|
 | 1. Foundation and queue | Project setup, data model, staff login, QR join (Hindi and English), walk-ins, match checking, queue actions, waiting-room screen, patient status page (§1, §2) | done |
 | 2. Visit screen | Header, special conditions, family history, past records, the six sections, clinic-defined fields (§3), and the patient's name on their own phone's status page (§1). Follow-up: units, list names, ended vs deleted, past visits by date, discarding a visit ([D-0009](decisions/0009-visit-record-storage.md), [D-0011](decisions/0011-history-by-reference.md)) | done |
-| 3. Medicines and dose rules | Drug list, rule format, filled-in doses, trying rules on sample patients, banned-combination warning (§4) | — |
+| 3. Medicines and dose rules | Drug list, rule format, filled-in doses, trying rules on sample patients, banned-combination warning (§4, [D-0012](decisions/0012-medicines-and-dose-rules.md), proposed) | done |
 | 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list (§3, §5). Also decide how long a visit lasts (below) | — |
 | 5. Billing and hand-off | Cost, lock, cash collected, nurse task list (§6, §7). Also passing a patient or a section to someone (below) | — |
 | 6. Prescription output | A4 PDF (§8) | — |
 | 7. Live updates | Server-sent events through Redis in place of polling (§1). Also asking for a section someone else is editing (below) | — |
 | 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
 | 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
-| 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001). Permissions are already on the Settings screen (D-0010) | — |
+| 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001), including medicines, dose rules and sample patients (D-0012). Permissions are already on the Settings screen (D-0010) | — |
 
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - **How long a visit lasts (slice 4 or 5).** One visit could cover the patient's whole stay in the OPD that day, for example going for a test and coming back with the result. A "New visit" button would start a separate one. Also decide how a visit changes after test results come back: reopened the same day, or an addendum later.

@@ -50,6 +50,11 @@ cd backend && python manage.py seed_demo --reset   # start again
 ```
 This creates "Demo Clinic" with 30 made-up patients, past visits and four tokens in today's queue. Token 2 has special conditions and family history; token 3 is about 14 weeks pregnant, and her past visit shows her at 6 weeks. Some old visits have a temperature recorded in °F. The command prints the demo logins (a doctor, a nurse, a shared nurse device, and an admin for `/admin`). Its OPD hours run 07:00–23:00 every day so the QR form is open whenever you try it. The patient form is at `/join/demo`, and the waiting-room screen is at `/display`.
 
+The demo clinic also gets the starter list of medicines, with usual instructions on a few, and example dose rules on the paracetamol and ibuprofen syrups and on amoxicillin. They are examples only, not checked doses. To add the starter list to another clinic:
+```sh
+cd backend && python manage.py load_starter_drugs <clinic-slug>
+```
+
 Never load real patient data into a development database.
 
 ## Tests and checks
@@ -78,6 +83,7 @@ This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit bot
 | `backend/patients` | Patient records, patient IDs, search and match suggestions, special conditions, family history |
 | `backend/queues` | Queues, the day's join code, tokens, the public form and status page |
 | `backend/visits` | Visits, their sections, and orders (medicines, precautions, procedures, tests) |
+| `backend/medicines` | The clinic's medicines, dose rules (`rules.py` checks and applies them), banned combinations, the optional starter list |
 | `web/src/pages` | One file per screen |
 | `web/src/components` | Shared pieces; `components/visit` holds the visit screen's parts, `components/ui` the shadcn/ui components |
 | `web/src/lib` | Login, queue and visit data (including saving as the doctor types), text in Hindi and English, formatting |

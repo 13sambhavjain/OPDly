@@ -1252,6 +1252,58 @@
         ]
       }
     },
+    "/api/visits/{visit_id}/dose-suggestions": {
+      "post": {
+        "operationId": "visits_api_dose_suggestions",
+        "summary": "Dose Suggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DoseSuggestionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "What each medicine's live rules (or its defaults) fill in for this patient (D-0012).\n\nThe web app sends the visit fields as they are on screen, so a weight just\ntyped counts before it is saved. Nothing is saved here.",
+        "tags": [
+          "visits"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoseSuggestionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/visits/{visit_id}/finish": {
       "post": {
         "operationId": "visits_api_finish_visit",
@@ -1282,6 +1334,187 @@
         "tags": [
           "visits"
         ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/medicines/drugs": {
+      "get": {
+        "operationId": "medicines_api_list_drugs",
+        "summary": "List Drugs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DrugOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's medicines. Visits offer the active ones.",
+        "tags": [
+          "medicines"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/medicines/drugs/{drug_id}": {
+      "get": {
+        "operationId": "medicines_api_get_drug",
+        "summary": "Get Drug",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "drug_id",
+            "schema": {
+              "title": "Drug Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrugDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A medicine with its dose rules, in words.",
+        "tags": [
+          "medicines"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/medicines/drugs/{drug_id}/try": {
+      "post": {
+        "operationId": "medicines_api_try_rules",
+        "summary": "Try Rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "drug_id",
+            "schema": {
+              "title": "Drug Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Try a medicine's rules, drafts included, on sample patients (D-0001).\n\nNothing is saved. Visits only ever use live rules.",
+        "tags": [
+          "medicines"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/medicines/rules/{rule_id}/status": {
+      "put": {
+        "operationId": "medicines_api_set_rule_status",
+        "summary": "Set Rule Status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "schema": {
+              "title": "Rule Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Make a rule live after trying it, or take it back to draft. Doctors only.",
+        "tags": [
+          "medicines"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -1373,7 +1606,7 @@
         "type": "object"
       },
       "ConditionDef": {
-        "description": "A special condition on the clinic's list, with any fields of its own.",
+        "description": "A special condition on the clinic's list, with any fields of its own.\n\nPatients' conditions point at it by key and show its current label, so\nrenaming the label is only for fixing its wording. A new meaning needs a\nnew key (D-0009).",
         "properties": {
           "key": {
             "maxLength": 40,
@@ -2908,6 +3141,17 @@
             "title": "Note",
             "type": "string"
           },
+          "drug_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drug Id"
+          },
           "dose": {
             "default": "",
             "maxLength": 100,
@@ -3316,6 +3560,621 @@
         ],
         "title": "VisitIn",
         "type": "object"
+      },
+      "DoseSuggestionOut": {
+        "properties": {
+          "dose": {
+            "title": "Dose",
+            "type": "string"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "timing": {
+            "title": "Timing",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Position"
+          },
+          "rule_status": {
+            "title": "Rule Status",
+            "type": "string"
+          },
+          "drug_id": {
+            "title": "Drug Id",
+            "type": "integer"
+          },
+          "banned_warning": {
+            "title": "Banned Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dose",
+          "frequency",
+          "timing",
+          "duration",
+          "note",
+          "explanation",
+          "warning",
+          "message",
+          "missing",
+          "rule_id",
+          "rule_position",
+          "rule_status",
+          "drug_id",
+          "banned_warning"
+        ],
+        "title": "DoseSuggestionOut",
+        "type": "object"
+      },
+      "DoseSuggestionsIn": {
+        "properties": {
+          "drug_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Drug Ids",
+            "type": "array"
+          },
+          "extra": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldValue"
+            },
+            "title": "Extra",
+            "type": "object"
+          }
+        },
+        "required": [
+          "drug_ids"
+        ],
+        "title": "DoseSuggestionsIn",
+        "type": "object"
+      },
+      "DrugOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "form_label": {
+            "title": "Form Label",
+            "type": "string"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/Ingredient"
+            },
+            "title": "Ingredients",
+            "type": "array"
+          },
+          "dose_unit": {
+            "title": "Dose Unit",
+            "type": "string"
+          },
+          "mg_per_unit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mg Per Unit"
+          },
+          "round_to": {
+            "title": "Round To",
+            "type": "number"
+          },
+          "dose": {
+            "title": "Dose",
+            "type": "string"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "timing": {
+            "title": "Timing",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "precautions": {
+            "title": "Precautions",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "banned_warning": {
+            "title": "Banned Warning",
+            "type": "string"
+          },
+          "live_rules": {
+            "title": "Live Rules",
+            "type": "integer"
+          },
+          "draft_rules": {
+            "title": "Draft Rules",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "form",
+          "form_label",
+          "ingredients",
+          "dose_unit",
+          "mg_per_unit",
+          "round_to",
+          "dose",
+          "frequency",
+          "timing",
+          "duration",
+          "precautions",
+          "is_active",
+          "banned_warning",
+          "live_rules",
+          "draft_rules"
+        ],
+        "title": "DrugOut",
+        "type": "object"
+      },
+      "Ingredient": {
+        "description": "A generic name and its strength in the medicine, e.g. Paracetamol, 250 mg/5 ml.",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "strength": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Strength",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Ingredient",
+        "type": "object"
+      },
+      "DrugDetailOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "form_label": {
+            "title": "Form Label",
+            "type": "string"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/Ingredient"
+            },
+            "title": "Ingredients",
+            "type": "array"
+          },
+          "dose_unit": {
+            "title": "Dose Unit",
+            "type": "string"
+          },
+          "mg_per_unit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mg Per Unit"
+          },
+          "round_to": {
+            "title": "Round To",
+            "type": "number"
+          },
+          "dose": {
+            "title": "Dose",
+            "type": "string"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "timing": {
+            "title": "Timing",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "precautions": {
+            "title": "Precautions",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "banned_warning": {
+            "title": "Banned Warning",
+            "type": "string"
+          },
+          "live_rules": {
+            "title": "Live Rules",
+            "type": "integer"
+          },
+          "draft_rules": {
+            "title": "Draft Rules",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "form",
+          "form_label",
+          "ingredients",
+          "dose_unit",
+          "mg_per_unit",
+          "round_to",
+          "dose",
+          "frequency",
+          "timing",
+          "duration",
+          "precautions",
+          "is_active",
+          "banned_warning",
+          "live_rules",
+          "draft_rules",
+          "rules"
+        ],
+        "title": "DrugDetailOut",
+        "type": "object"
+      },
+      "RuleOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "conditions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          },
+          "then": {
+            "title": "Then",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "status",
+          "conditions",
+          "when",
+          "then",
+          "note",
+          "updated_at",
+          "problem"
+        ],
+        "title": "RuleOut",
+        "type": "object"
+      },
+      "SamplePatient": {
+        "description": "A made-up patient that dose rules are tried on before they go live (D-0001).",
+        "properties": {
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "age_years": {
+            "maximum": 120,
+            "minimum": 0,
+            "title": "Age Years",
+            "type": "integer"
+          },
+          "age_months": {
+            "default": 0,
+            "maximum": 11,
+            "minimum": 0,
+            "title": "Age Months",
+            "type": "integer"
+          },
+          "gender": {
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 300,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "age_years",
+          "gender"
+        ],
+        "title": "SamplePatient",
+        "type": "object"
+      },
+      "SuggestionOut": {
+        "properties": {
+          "dose": {
+            "title": "Dose",
+            "type": "string"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "timing": {
+            "title": "Timing",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          },
+          "rule_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Position"
+          },
+          "rule_status": {
+            "title": "Rule Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dose",
+          "frequency",
+          "timing",
+          "duration",
+          "note",
+          "explanation",
+          "warning",
+          "message",
+          "missing",
+          "rule_id",
+          "rule_position",
+          "rule_status"
+        ],
+        "title": "SuggestionOut",
+        "type": "object"
+      },
+      "TryOut": {
+        "properties": {
+          "sample": {
+            "$ref": "#/components/schemas/SamplePatient"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/SuggestionOut"
+          }
+        },
+        "required": [
+          "sample",
+          "suggestion"
+        ],
+        "title": "TryOut",
+        "type": "object"
+      },
+      "TryIn": {
+        "properties": {
+          "samples": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SamplePatient"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Samples"
+          }
+        },
+        "title": "TryIn",
+        "type": "object"
+      },
+      "RuleStatusIn": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RuleStatusIn",
+        "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "draft",
+          "live"
+        ],
+        "title": "Status",
+        "type": "string"
       }
     },
     "securitySchemes": {

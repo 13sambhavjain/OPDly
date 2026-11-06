@@ -1,4 +1,5 @@
 from clinics.fields import FieldError, merge_values, missing_required
+from medicines.models import Drug
 
 from .models import Order, Visit
 from .schemas import MedicineItem, OrderItem, SymptomItem, VisitContent, VisitIn
@@ -34,7 +35,11 @@ def content_out(visit: Visit, orders: list[Order] | None = None) -> VisitContent
         symptoms=[SymptomItem(**s) for s in visit.symptoms],
         medicines=[
             MedicineItem(
-                uid=o.uid, name=o.name, note=o.note, **{f: getattr(o, f) for f in MEDICINE_FIELDS}
+                uid=o.uid,
+                name=o.name,
+                note=o.note,
+                drug_id=o.drug_id,
+                **{f: getattr(o, f) for f in MEDICINE_FIELDS},
             )
             for o in by_kind[Order.Kind.MEDICINE]
         ],
@@ -61,6 +66,7 @@ def _save_orders(visit: Visit, data: VisitIn):
             order.note = item.note
             for field in MEDICINE_FIELDS:
                 setattr(order, field, getattr(item, field, ""))
+            order.drug_id = getattr(item, "drug_id", None)
             order.save()
     Order.objects.filter(pk__in=[o.pk for o in existing.values()]).delete()
 
@@ -77,6 +83,9 @@ def save_content(visit: Visit, data: VisitIn, clinic_settings) -> None:
     symptom_uids = [s.uid for s in data.symptoms]
     if len(uids) != len(set(uids)) or len(symptom_uids) != len(set(symptom_uids)):
         raise FieldError("Two rows have the same ID. Reload the page.")
+    drug_ids = {m.drug_id for m in data.medicines if m.drug_id is not None}
+    if Drug.objects.filter(clinic_id=visit.clinic_id, pk__in=drug_ids).count() != len(drug_ids):
+        raise FieldError("A medicine isn't on the clinic's list. Reload the page.")
     visit.extra = merge_values(clinic_settings.extra_fields.visit, visit.extra, data.extra)
     visit.symptoms = [s.model_dump(mode="json") for s in data.symptoms]
     for note in SECTION_NOTES:

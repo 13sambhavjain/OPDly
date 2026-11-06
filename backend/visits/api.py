@@ -7,13 +7,18 @@ from ninja.errors import HttpError
 from accounts.models import Role, User
 from accounts.permissions import allowed_out, can
 from accounts.security import doctor_auth, nurse_auth
+from medicines.models import Drug
+from medicines.rules import Facts, clean_visit_values, suggest
+from medicines.schemas import SuggestionOut, suggestion_out
+from medicines.services import banned_matches, banned_warning, rules_by_drug
+from patients.models import PatientCondition
 from patients.schemas import PatientHistory, patient_record_out
 from queues import services as queue_services
 from queues.models import Token
 
 from . import services
 from .models import Visit
-from .schemas import PastVisitOut, StartVisitIn, VisitIn, VisitOut
+from .schemas import DoseSuggestionsIn, PastVisitOut, StartVisitIn, VisitIn, VisitOut
 
 router = Router(tags=["visits"], auth=nurse_auth)
 
@@ -116,6 +121,44 @@ def save_visit(request: HttpRequest, visit_id: int, data: VisitIn):
             409, "This visit was changed on another device. Reload to see the latest."
         ) from None
     return visit_out(visit, request.auth)
+
+
+class DoseSuggestionOut(SuggestionOut):
+    drug_id: int
+    # Empty, or why the medicine may be a banned fixed-dose combination.
+    banned_warning: str
+
+
+@router.post("/{visit_id}/dose-suggestions", response=list[DoseSuggestionOut])
+def dose_suggestions(request: HttpRequest, visit_id: int, data: DoseSuggestionsIn):
+    """What each medicine's live rules (or its defaults) fill in for this patient (D-0012).
+
+    The web app sends the visit fields as they are on screen, so a weight just
+    typed counts before it is saved. Nothing is saved here.
+    """
+    clinic = request.auth.clinic
+    settings = clinic.get_settings()
+    visit = _visit(request, visit_id)
+    drugs = list(Drug.objects.filter(clinic=clinic, pk__in=data.drug_ids))
+    rules = rules_by_drug(drugs, live_only=True)
+    banned = banned_matches(drugs, settings)
+    conditions = PatientCondition.objects.filter(
+        clinic=clinic, patient=visit.patient, ended_on=None
+    ).values_list("key", flat=True)
+    facts = Facts.for_patient(
+        visit.patient,
+        clinic.local_date(visit.started_at),
+        clean_visit_values(settings.extra_fields.visit, data.extra),
+        conditions,
+    )
+    return [
+        DoseSuggestionOut(
+            **suggestion_out(suggest(d, rules[d.pk], facts, settings)).model_dump(),
+            drug_id=d.pk,
+            banned_warning=banned_warning(banned.get(d.pk)),
+        )
+        for d in drugs
+    ]
 
 
 @router.delete("/{visit_id}", response={204: None})

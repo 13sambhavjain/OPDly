@@ -3,6 +3,8 @@ import { StaffLayout } from '@/components/StaffLayout'
 import { DisplayPage } from '@/pages/DisplayPage'
 import { JoinPage } from '@/pages/JoinPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { MedicinePage } from '@/pages/MedicinePage'
+import { MedicinesPage } from '@/pages/MedicinesPage'
 import { QueuePage } from '@/pages/QueuePage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { TokenStatusPage } from '@/pages/TokenStatusPage'
@@ -22,6 +24,8 @@ export const router = createBrowserRouter([
       { path: '/', element: <Navigate to="/queue" replace /> },
       { path: '/queue', element: <QueuePage /> },
       { path: '/visits/:visitId', element: <VisitPage /> },
+      { path: '/medicines', element: <MedicinesPage /> },
+      { path: '/medicines/:drugId', element: <MedicinePage /> },
       { path: '/settings', element: <SettingsPage /> },
     ],
   },

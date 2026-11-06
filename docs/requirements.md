@@ -74,10 +74,12 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 ## 4. Medicines and dose rules
 
-- The doctor maintains the list of drugs and combinations, with timing, duration and precautions.
-- **Dose rules** can use any field or combination of fields (for example age or weight), with exceptions.
-- When a medicine is added, the dose fills in automatically and stays editable.
-- Each rule can be tried on sample patients before it goes live.
+- The doctor maintains the list of drugs and combinations, with their generic ingredients, usual dose, timing, duration and precautions. A medicine no longer used is turned off, not deleted.
+- **Dose rules** can use age, gender, special conditions and any of the clinic's fields, together, with exceptions. A rule gives a fixed dose or a dose per kg of weight (with a maximum), and can add a warning. See [D-0012](decisions/0012-medicines-and-dose-rules.md).
+  - A medicine's rules are read in order and the first that fits is used. When none fits, the usual dose applies.
+  - If a rule needs something that isn't recorded, such as the weight, OPDly asks for it rather than using another rule.
+- When a medicine is added, the dose fills in automatically, with how it was worked out, and stays editable. If the rules later suggest a different dose, it is offered, never applied by itself.
+- Each rule can be tried on sample patients before it goes live. Only a doctor makes a rule live, and a changed rule goes back to draft.
 - Optional starter lists are available. The clinic decides its actual list.
 - Optionally, OPDly warns about **banned fixed-dose combinations**. The warning is loud and never blocks.
 
@@ -130,6 +132,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 | Visit | One patient's consultation on one day, from queue to hand-off |
 | Token | A patient's place in a day's queue |
 | Order | A medicine, procedure, test or precaution the doctor adds to a visit |
+| Dose rule | A rule on a medicine: conditions on the patient lead to a suggested dose, a warning, or both. A draft until a doctor makes it live |
 | Task | One thing a nurse must do for an order |
 | Clinic settings | Everything the clinic decides: fields, lists, rules and switches |
 | LMP | Last menstrual period date, used to calculate pregnancy weeks and due date |

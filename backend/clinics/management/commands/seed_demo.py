@@ -10,6 +10,7 @@ data into a development database.
 import random
 import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -17,6 +18,8 @@ from django.utils import timezone
 
 from accounts.models import Role, User
 from clinics.models import Clinic, Department, Facility, Location
+from medicines.models import DoseRule, Drug
+from medicines.starter import load_starter_drugs
 from patients.models import FamilyHistory, Patient, PatientCondition, PatientIdCounter, Relation
 from patients.services import next_clinic_patient_id
 from queues import services as queue_services
@@ -132,6 +135,7 @@ class Command(BaseCommand):
         self._history(clinic, doctor, patients[1])
         pregnant = self._pregnant_patient(clinic, doctor)
         self._queue_today(queue, patients, pregnant)
+        self._medicines(clinic, doctor)
 
         self.stdout.write(self.style.SUCCESS("Demo clinic ready."))
         self.stdout.write(
@@ -142,6 +146,8 @@ class Command(BaseCommand):
 
     def _delete(self, clinic: Clinic):
         Visit.objects.filter(clinic=clinic).delete()
+        DoseRule.objects.filter(clinic=clinic).delete()
+        Drug.objects.filter(clinic=clinic).delete()
         PatientCondition.objects.filter(clinic=clinic).delete()
         FamilyHistory.objects.filter(clinic=clinic).delete()
         Token.objects.filter(clinic=clinic).delete()
@@ -265,6 +271,89 @@ class Command(BaseCommand):
         _make_visit(clinic, patient, doctor, started, first_visit, extra)
         _recorded_at(patient, started)
         return patient
+
+    def _medicines(self, clinic, doctor):
+        """The starter list, with the usual instructions and example rules on a few medicines.
+
+        The rules are examples to show how rules work. A real clinic's doctor
+        writes their own and checks them against a current reference.
+        """
+        load_starter_drugs(clinic)
+        drugs = {d.name: d for d in Drug.objects.filter(clinic=clinic)}
+        usual = {
+            "Paracetamol 500 mg tablet": ("1 tab", "1-1-1", "After food", "3 days", ""),
+            "Cetirizine 10 mg tablet": (
+                "1 tab",
+                "0-0-1",
+                "At bedtime",
+                "5 days",
+                "May cause drowsiness",
+            ),
+            "Pantoprazole 40 mg tablet": ("1 tab", "1-0-0", "Empty stomach", "7 days", ""),
+            "Paracetamol 250 mg/5 ml syrup": (
+                "",
+                "Every 6 hours if fever",
+                "After food",
+                "3 days",
+                "Not more than 4 doses in a day",
+            ),
+        }
+        for name, (dose, frequency, timing, duration, precautions) in usual.items():
+            Drug.objects.filter(pk=drugs[name].pk).update(
+                dose=dose,
+                frequency=frequency,
+                timing=timing,
+                duration=duration,
+                precautions=precautions,
+            )
+        example = "Example rule in the demo data. Check rules against a current reference."
+        syrup = drugs["Paracetamol 250 mg/5 ml syrup"]
+        rules = [
+            (
+                syrup,
+                1,
+                "live",
+                [{"field": "condition", "op": "has", "value": "liver_disease"}],
+                {
+                    "warning": "Liver disease: check the dose before giving",
+                },
+            ),
+            (
+                syrup,
+                2,
+                "live",
+                [{"field": "age_years", "op": "<", "value": 12}],
+                {
+                    "mg_per_kg": Decimal(15),
+                    "max_mg": Decimal(500),
+                },
+            ),
+            (
+                drugs["Ibuprofen 100 mg/5 ml suspension"],
+                1,
+                "live",
+                [{"field": "condition", "op": "has", "value": "pregnancy"}],
+                {"warning": "Usually avoided in pregnancy: check before giving"},
+            ),
+            (
+                drugs["Amoxicillin 250 mg/5 ml suspension"],
+                1,
+                "draft",
+                [{"field": "condition", "op": "has", "value": "drug_allergy"}],
+                {"warning": "Check the allergy isn't to penicillins"},
+            ),
+        ]
+        for drug, position, status, conditions, outcome in rules:
+            DoseRule.objects.create(
+                clinic=clinic,
+                drug=drug,
+                position=position,
+                status=status,
+                conditions=conditions,
+                note=example,
+                updated_by=doctor,
+                **outcome,
+            )
 
     def _queue_today(self, queue: Queue, patients: list[Patient], pregnant: Patient):
         state = queue_services.current_state(queue)

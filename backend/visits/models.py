@@ -68,7 +68,12 @@ class Order(ClinicScoped):
     uid = models.UUIDField(default=uuid.uuid4)
     position = models.PositiveSmallIntegerField(default=0)
     name = models.CharField(max_length=200)
-    # Medicines only, typed by hand until the drug list arrives.
+    # Medicines only: the medicine on the clinic's list it was picked from,
+    # or empty for one typed by hand.
+    drug = models.ForeignKey(
+        "medicines.Drug", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # Medicines only. Filled in from the medicine's rules and defaults, and editable.
     dose = models.CharField(max_length=100, blank=True)
     frequency = models.CharField(max_length=100, blank=True)
     timing = models.CharField(max_length=100, blank=True)
