@@ -26,6 +26,10 @@ def save(client, visit: dict, **content):
     return client.put_json(f"/visits/{visit['id']}", {"version": visit["version"], **content})
 
 
+def kg(value):
+    return {"value": value, "unit": "kg"}
+
+
 def test_a_new_visit_is_empty(visit):
     content = visit["content"]
     assert visit["version"] == 0
@@ -46,7 +50,7 @@ def test_doctor_saves_every_section(doctor_client, visit):
     response = save(
         doctor_client,
         visit,
-        extra={"weight": 62.5, "bp": "130/85"},
+        extra={"weight": kg(62.5), "bp": "130/85"},
         symptoms=[{"uid": uid(), "name": "Fever", "duration": "2 days"}],
         symptoms_note="Worse at night",
         notes="Viral fever likely.",
@@ -60,7 +64,7 @@ def test_doctor_saves_every_section(doctor_client, visit):
     assert response.data["version"] == 1
 
     content = doctor_client.get_json(f"/visits/{visit['id']}").data["content"]
-    assert content["extra"] == {"weight": 62.5, "bp": "130/85"}
+    assert content["extra"] == {"weight": kg(62.5), "bp": "130/85"}
     assert content["symptoms"][0]["name"] == "Fever"
     assert content["symptoms_note"] == "Worse at night"
     assert content["notes"] == "Viral fever likely."
@@ -134,14 +138,54 @@ def test_another_clinics_visit_is_not_found(visit):
     assert save(client, visit, notes="x").status_code == 404
 
 
+def test_temperature_is_in_celsius_or_fahrenheit(doctor_client, visit, nurse_client):
+    form = nurse_client.get_json("/clinic/visit-form").data
+    [temperature] = [f for f in form["visit_fields"] if f["key"] == "temperature"]
+    # The first unit is the default, and each unit has its own range.
+    assert [u["unit"] for u in temperature["units"]] == ["°C", "°F"]
+
+    celsius = save(doctor_client, visit, extra={"temperature": {"value": 38.2, "unit": "°C"}})
+    assert celsius.data["content"]["extra"]["temperature"] == {"value": 38.2, "unit": "°C"}
+    fahrenheit = {"value": 100.8, "unit": "°F"}
+    saved = save(doctor_client, celsius.data, extra={"temperature": fahrenheit}).data
+    assert saved["content"]["extra"]["temperature"] == fahrenheit
+
+    # 100 is a fever in °F, but not a temperature in °C.
+    response = save(doctor_client, saved, extra={"temperature": {"value": 100, "unit": "°C"}})
+    assert response.status_code == 422
+    assert response.data["detail"] == "Temperature must be between 32 and 43 °C."
+
+
+def test_old_values_keep_their_unit_when_the_default_changes(doctor_client, visit, clinic):
+    saved = save(doctor_client, visit, extra={"temperature": {"value": 38.2, "unit": "°C"}}).data
+    clinic.settings = {
+        "extra_fields": {
+            "visit": [
+                {
+                    "key": "temperature",
+                    "label": "Temperature",
+                    "type": "number",
+                    "units": [{"unit": "°F"}, {"unit": "°C"}],
+                }
+            ]
+        }
+    }
+    clinic.save()
+    content = doctor_client.get_json(f"/visits/{visit['id']}").data["content"]
+    assert content["extra"]["temperature"] == {"value": 38.2, "unit": "°C"}
+    assert save(doctor_client, saved, extra=content["extra"]).status_code == 200
+
+
 @pytest.mark.parametrize(
     "extra, message",
     [
         ({"height": 160}, "Unknown field: height."),
-        ({"weight": "heavy"}, "Weight must be a number."),
-        ({"weight": 900}, "Weight must be between 0.3 and 300 kg."),
-        ({"weight": True}, "Weight must be a number."),
+        ({"weight": 62}, "Weight needs a unit."),
+        ({"weight": "heavy"}, "Weight needs a unit."),
+        ({"weight": kg(900)}, "Weight must be between 0.3 and 300 kg."),
+        ({"weight": {"value": 62, "unit": "lb"}}, "Weight must be in kg."),
         ({"bp": 120}, "BP must be text."),
+        ({"bp": kg(1)}, "BP must be text."),
     ],
 )
 def test_field_values_are_checked(doctor_client, visit, extra, message):
@@ -151,21 +195,24 @@ def test_field_values_are_checked(doctor_client, visit, extra, message):
 
 
 def test_an_empty_value_clears_the_field(doctor_client, visit):
-    first = save(doctor_client, visit, extra={"weight": 60, "bp": "120/80"}).data
-    second = save(doctor_client, first, extra={"weight": 61, "bp": ""}).data
-    assert second["content"]["extra"] == {"weight": 61}
+    first = save(doctor_client, visit, extra={"weight": kg(60), "bp": "120/80"}).data
+    second = save(doctor_client, first, extra={"weight": kg(61), "bp": ""}).data
+    assert second["content"]["extra"] == {"weight": kg(61)}
 
 
 def test_values_of_a_retired_field_are_kept(doctor_client, visit, clinic):
-    first = save(doctor_client, visit, extra={"weight": 60, "spo2": 98}).data
+    spo2 = {"value": 98, "unit": "%"}
+    first = save(doctor_client, visit, extra={"weight": kg(60), "spo2": spo2}).data
     clinic.settings = {
         "extra_fields": {
-            "visit": [{"key": "weight", "label": "Weight", "type": "number", "unit": "kg"}]
+            "visit": [
+                {"key": "weight", "label": "Weight", "type": "number", "units": [{"unit": "kg"}]}
+            ]
         }
     }
     clinic.save()
-    second = save(doctor_client, first, extra={"weight": 59}).data
-    assert second["content"]["extra"] == {"weight": 59, "spo2": 98}
+    second = save(doctor_client, first, extra={"weight": kg(59)}).data
+    assert second["content"]["extra"] == {"weight": kg(59), "spo2": spo2}
 
 
 def test_choice_and_yes_no_and_date_fields(doctor_client, visit, clinic):
@@ -210,7 +257,7 @@ def test_required_fields_must_be_filled_before_finishing(doctor_client, visit, c
     assert response.status_code == 409
     assert response.data["detail"] == "Fill in before finishing: Weight, Blood group."
 
-    save(doctor_client, saved, extra={"weight": 70})
+    save(doctor_client, saved, extra={"weight": 70})  # This clinic's weight has no unit.
     patient_id = visit["patient"]["id"]
     doctor_client.put_json(f"/patients/{patient_id}/extra", {"extra": {"blood_group": "B+"}})
     assert doctor_client.post_json(f"/visits/{visit['id']}/finish").status_code == 200
@@ -263,7 +310,7 @@ def test_clinic_can_let_nurses_write_in_a_visit(nurse_client, doctor_client, cli
     clinic.settings = {"permissions": {"write_visit": "nurse", "start_visit": "nurse"}}
     clinic.save()
     visit = nurse_client.post_json("/visits", {"token_id": token_id}).data
-    response = save(nurse_client, visit, extra={"weight": 58})
+    response = save(nurse_client, visit, extra={"weight": kg(58)})
     assert response.status_code == 200
     # A nurse writing doesn't make the visit hers; only a doctor becomes its doctor.
     assert Visit.objects.get(pk=visit["id"]).doctor is None

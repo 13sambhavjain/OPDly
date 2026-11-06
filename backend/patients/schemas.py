@@ -115,7 +115,7 @@ class PatientRecordOut(PatientOut):
     """A patient as the visit screen shows them: details, fields and history."""
 
     extra: dict[str, FieldValue]
-    # Ongoing conditions first, then ended ones. Removed entries are left out.
+    # Ongoing conditions first, then ended ones.
     conditions: list[ConditionOut]
     family_history: list[FamilyHistoryOut]
 
@@ -144,22 +144,29 @@ class FamilyHistoryIn(Schema):
     note: str = Field(default="", max_length=300)
 
 
-def condition_out(entry: PatientCondition, clinic: Clinic, today: date) -> ConditionOut:
+def condition_out(entry: PatientCondition, clinic: Clinic, on: date) -> ConditionOut:
+    """A condition as it stood on the date `on`: today, or a past visit's date.
+
+    A condition that ended after that date was still ongoing then, so it has
+    no end date there, and its pregnancy weeks are counted to that date.
+    """
+    ended_on = entry.ended_on if entry.ended_on and entry.ended_on <= on else None
     definition = clinic.get_settings().lists.condition(entry.key)
     pregnancy = None
-    if definition and entry.ended_on is None:
+    if definition and ended_on is None:
         field = next((f for f in definition.fields if f.calculation == "pregnancy"), None)
         lmp = entry.values.get(field.key) if field else None
         if lmp:
-            found = pregnancy_from_lmp(date.fromisoformat(lmp), today)
+            found = pregnancy_from_lmp(date.fromisoformat(lmp), on)
             pregnancy = PregnancyOut(**vars(found))
     return ConditionOut(
         id=entry.pk,
         key=entry.key,
-        label=entry.label,
+        # A condition from the list shows the list's current name (D-0009).
+        label=definition.label if definition else entry.label,
         values=entry.values,
         note=entry.note,
-        ended_on=entry.ended_on,
+        ended_on=ended_on,
         highlight=bool(definition and definition.highlight),
         recorded_at=entry.recorded_at,
         recorded_by=entry.recorded_by.display_name,
@@ -179,23 +186,56 @@ def family_history_out(entry: FamilyHistory) -> FamilyHistoryOut:
     )
 
 
-def patient_record_out(patient: Patient, clinic: Clinic) -> PatientRecordOut:
-    today = clinic.local_now().date()
-    conditions = (
-        PatientCondition.objects.filter(clinic=clinic, patient=patient, removed_at=None)
-        .select_related("recorded_by")
-        .order_by("recorded_at")
-    )
+def _ongoing_first(conditions: list[ConditionOut]) -> list[ConditionOut]:
+    """Ongoing conditions in the order recorded, then ended ones, latest ended first."""
     ongoing = [c for c in conditions if c.ended_on is None]
     ended = sorted((c for c in conditions if c.ended_on), key=lambda c: c.ended_on, reverse=True)
-    family = (
-        FamilyHistory.objects.filter(clinic=clinic, patient=patient, removed_at=None)
-        .select_related("recorded_by")
-        .order_by("recorded_at")
-    )
+    return ongoing + ended
+
+
+class PatientHistory:
+    """A patient's special conditions and family history, loaded once.
+
+    The history is stored only on the patient. `on(date)` gives it as it stood
+    on that date, which is how a past visit shows it (D-0011).
+    """
+
+    def __init__(self, patient: Patient, clinic: Clinic):
+        self.clinic = clinic
+        self.conditions = list(
+            PatientCondition.objects.filter(clinic=clinic, patient=patient)
+            .select_related("recorded_by")
+            .order_by("recorded_at")
+        )
+        self.family = list(
+            FamilyHistory.objects.filter(clinic=clinic, patient=patient)
+            .select_related("recorded_by")
+            .order_by("recorded_at")
+        )
+
+    def _recorded_by(self, entry, on: date) -> bool:
+        return self.clinic.local_date(entry.recorded_at) <= on
+
+    def on(self, on: date) -> tuple[list[ConditionOut], list[FamilyHistoryOut]]:
+        """Conditions recorded by that date and not ended before it, and family history
+        recorded by that date."""
+        conditions = [
+            condition_out(c, self.clinic, on)
+            for c in self.conditions
+            if self._recorded_by(c, on) and not (c.ended_on and c.ended_on < on)
+        ]
+        family = [family_history_out(f) for f in self.family if self._recorded_by(f, on)]
+        return _ongoing_first(conditions), family
+
+
+def patient_record_out(patient: Patient, clinic: Clinic) -> PatientRecordOut:
+    """The patient's current record: everything in their history, ended conditions included."""
+    today = clinic.local_now().date()
+    history = PatientHistory(patient, clinic)
+    conditions = [condition_out(c, clinic, today) for c in history.conditions]
     return PatientRecordOut(
         **patient_out(patient, today).model_dump(),
         extra=patient.extra,
-        conditions=[condition_out(c, clinic, today) for c in ongoing + ended],
-        family_history=[family_history_out(f) for f in family],
+        conditions=_ongoing_first(conditions),
+        family_history=[family_history_out(f) for f in history.family],
     )

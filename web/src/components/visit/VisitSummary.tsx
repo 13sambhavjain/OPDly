@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react'
 import type { Schemas } from '@/api/client'
-import { type FieldDef, fullContent, type Medicine, valueText } from '@/lib/visit'
+import {
+  type FieldDef,
+  fullContent,
+  isEmpty,
+  type Medicine,
+  plainValueText,
+  valueText,
+} from '@/lib/visit'
 
 /** "Paracetamol 500 mg — 1 tab · 1-0-1 · After food · 3 days. Note" */
 function medicineLine(m: Medicine): string {
@@ -48,7 +55,7 @@ export function VisitSummary({
     // Fields the clinic has since removed still show what was recorded.
     ...Object.entries(content.extra)
       .filter(([key]) => !known.has(key))
-      .map(([key, value]) => `${key} ${value}`),
+      .map(([key, value]) => `${key} ${plainValueText(value)}`),
   ]
   const named = (rows: { name: string; note?: string }[]) =>
     rows.map((r) => (r.note ? `${r.name}. ${r.note}` : r.name))
@@ -87,19 +94,6 @@ export function VisitSummary({
     </Part>,
   ]
 
-  const empty =
-    values.length === 0 &&
-    !content.notes &&
-    [content.symptoms, content.medicines, content.precautions, content.procedures, content.tests]
-      .every((rows) => rows.length === 0) &&
-    ![
-      content.symptoms_note,
-      content.medicines_note,
-      content.precautions_note,
-      content.procedures_note,
-      content.tests_note,
-    ].some(Boolean)
-
-  if (empty) return <p className="text-sm text-muted-foreground">Nothing was written.</p>
+  if (isEmpty(content)) return <p className="text-sm text-muted-foreground">Nothing was written.</p>
   return <div className="grid gap-3">{parts}</div>
 }

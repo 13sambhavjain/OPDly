@@ -7,7 +7,7 @@ from pydantic import BeforeValidator
 
 from accounts.permissions import AllowedOut
 from clinics.fields import FieldValue
-from patients.schemas import PatientRecordOut
+from patients.schemas import ConditionOut, FamilyHistoryOut, PatientRecordOut
 
 NOTE_MAX = 5000
 
@@ -75,6 +75,9 @@ class PastVisitOut(Schema):
     status: str
     doctor_name: str
     content: VisitContent
+    # The patient's history as it stood on the visit's date (D-0011).
+    conditions: list[ConditionOut]
+    family_history: list[FamilyHistoryOut]
 
 
 class VisitOut(Schema):

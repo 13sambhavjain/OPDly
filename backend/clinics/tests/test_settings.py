@@ -53,6 +53,20 @@ def test_default_fields_and_lists():
     assert settings.lists.condition("") is None
 
 
+def _number(key: str, units: list[dict]) -> dict:
+    return {"key": key, "label": key.upper(), "type": "number", "units": units}
+
+
+def test_units_that_convert_can_be_offered_together():
+    field = _number("a", [{"unit": "kg"}, {"unit": "lb"}, {"unit": "g"}])
+    settings = Clinic(name="A", slug="a", settings={"extra_fields": {"visit": [field]}})
+    assert [u.unit for u in settings.get_settings().extra_fields.visit[0].units] == [
+        "kg",
+        "lb",
+        "g",
+    ]
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -92,6 +106,27 @@ def test_default_fields_and_lists():
         },
         # Two conditions with one key.
         {"lists": {"conditions": [{"key": "a", "label": "A"}, {"key": "a", "label": "B"}]}},
+        # Units that OPDly can't convert between, or one listed twice.
+        {"extra_fields": {"visit": [_number("a", [{"unit": "kg"}, {"unit": "/min"}])]}},
+        {"extra_fields": {"visit": [_number("a", [{"unit": "kg"}, {"unit": "kg"}])]}},
+        # With units, each unit has its own range.
+        {"extra_fields": {"visit": [{**_number("a", [{"unit": "kg"}]), "min_value": 1}]}},
+        {
+            "extra_fields": {
+                "visit": [_number("a", [{"unit": "kg", "min_value": 5, "max_value": 1}])]
+            }
+        },
+        # A text field shows at most one unit, without a range.
+        {
+            "extra_fields": {
+                "visit": [{"key": "a", "label": "A", "units": [{"unit": "a"}, {"unit": "b"}]}]
+            }
+        },
+        {
+            "extra_fields": {
+                "visit": [{"key": "a", "label": "A", "units": [{"unit": "a", "max_value": 1}]}]
+            }
+        },
     ],
 )
 def test_invalid_fields_and_lists_fail_validation(overrides):

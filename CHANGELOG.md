@@ -28,3 +28,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Three more clinic permissions (D-0010): writing in a visit, changing the patient's history, and correcting a patient's details. A Settings screen where a doctor changes every permission.
 - Staff can correct a patient's details from the queue or the visit screen.
 - A visit open on two devices combines their changes section by section, and refreshes every 10 seconds (D-0009).
+- Slice 2 follow-up (D-0009, D-0011):
+  - Numbers are stored with their unit, and a field can offer several units, each with its own range. Temperature is in °C by default and can be switched to °F; each device remembers the unit it used last. Values saved before keep the unit they were recorded in.
+  - A special condition from the clinic's list shows the list's current name.
+  - Past visits show the special conditions and family history as they stood on the visit's date, including pregnancy weeks on that date.
+  - An unfinished visit can be discarded when the patient leaves before the checkup. Its token goes back to "missed".
+
+### Changed
+- Deleting a special condition or a family history entry now deletes it for good, after a confirmation, and from past visits too (D-0011). A condition that is over is marked ended instead. Entries that were marked removed before are deleted.

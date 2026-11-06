@@ -1,6 +1,5 @@
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from ninja import Router, Status
 from ninja.errors import HttpError
 
@@ -87,7 +86,6 @@ def _condition(request: HttpRequest, patient_id: int, condition_id: int) -> Pati
         pk=condition_id,
         patient_id=patient_id,
         clinic=request.auth.clinic,
-        removed_at=None,
     )
 
 
@@ -97,9 +95,7 @@ def add_condition(request: HttpRequest, patient_id: int, data: ConditionIn):
     _require(request, "write_history")
     clinic = request.auth.clinic
     patient = _patient(request, patient_id)
-    ongoing = PatientCondition.objects.filter(
-        clinic=clinic, patient=patient, removed_at=None, ended_on=None
-    )
+    ongoing = PatientCondition.objects.filter(clinic=clinic, patient=patient, ended_on=None)
     if data.key:
         definition = clinic.get_settings().lists.condition(data.key)
         if definition is None:
@@ -149,20 +145,23 @@ def update_condition(
     missing = missing_required(fields, entry.values)
     if missing:
         raise FieldError(f"Fill in: {', '.join(missing)}.")
+    if definition:
+        # Keep the stored name in step with the list, for when the item is removed from it.
+        entry.label = definition.label
     entry.note = data.note.strip()
     entry.ended_on = data.ended_on
-    entry.save(update_fields=["values", "note", "ended_on"])
+    entry.save(update_fields=["label", "values", "note", "ended_on"])
     return condition_out(entry, clinic, today)
 
 
 @router.delete("/{patient_id}/conditions/{condition_id}", response={204: None})
-def remove_condition(request: HttpRequest, patient_id: int, condition_id: int):
-    """For an entry made by mistake. A condition that is over should be ended instead."""
+def delete_condition(request: HttpRequest, patient_id: int, condition_id: int):
+    """Delete an entry made by mistake, for good, from every visit too (D-0011).
+
+    A condition that is over is marked ended instead.
+    """
     _require(request, "write_history")
-    entry = _condition(request, patient_id, condition_id)
-    entry.removed_at = timezone.now()
-    entry.removed_by = request.auth
-    entry.save(update_fields=["removed_at", "removed_by"])
+    _condition(request, patient_id, condition_id).delete()
     return Status(204, None)
 
 
@@ -180,7 +179,6 @@ def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistor
     duplicate = FamilyHistory.objects.filter(
         clinic=clinic,
         patient=patient,
-        removed_at=None,
         condition__iexact=condition,
         relation=data.relation,
     )
@@ -198,16 +196,10 @@ def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistor
 
 
 @router.delete("/{patient_id}/family-history/{entry_id}", response={204: None})
-def remove_family_history(request: HttpRequest, patient_id: int, entry_id: int):
+def delete_family_history(request: HttpRequest, patient_id: int, entry_id: int):
+    """Delete an entry made by mistake, for good, from every visit too (D-0011)."""
     _require(request, "write_history")
-    entry = get_object_or_404(
-        FamilyHistory,
-        pk=entry_id,
-        patient_id=patient_id,
-        clinic=request.auth.clinic,
-        removed_at=None,
-    )
-    entry.removed_at = timezone.now()
-    entry.removed_by = request.auth
-    entry.save(update_fields=["removed_at", "removed_by"])
+    get_object_or_404(
+        FamilyHistory, pk=entry_id, patient_id=patient_id, clinic=request.auth.clinic
+    ).delete()
     return Status(204, None)

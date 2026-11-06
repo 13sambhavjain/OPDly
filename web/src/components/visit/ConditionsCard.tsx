@@ -1,6 +1,7 @@
 import { Ellipsis, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -52,6 +53,7 @@ export function ConditionsCard({
   const history = usePatientHistory(visitId, patient.id)
   // null: closed; 'new': adding; a condition: editing that one.
   const [dialog, setDialog] = useState<Condition | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<Condition | null>(null)
   const ongoing = patient.conditions.filter((c) => !c.ended_on)
   const ended = patient.conditions.filter((c) => c.ended_on)
 
@@ -72,14 +74,7 @@ export function ConditionsCard({
             { onSuccess: () => toast.success(`${condition.label} marked ended`) },
           ),
       },
-      {
-        label: 'Remove (added by mistake)',
-        run: () => {
-          if (window.confirm(`Remove ${condition.label}? Use this only for a mistake.`)) {
-            history.removeCondition.mutate(condition.id)
-          }
-        },
-      },
+      { label: 'Delete (added by mistake)', run: () => setDeleting(condition) },
     ].filter((item) => item !== false)
 
     return (
@@ -155,6 +150,28 @@ export function ConditionsCard({
           </details>
         )}
       </CardContent>
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${deleting.label}?`}
+          confirmLabel="Delete for good"
+          busy={history.deleteCondition.isPending}
+          onClose={() => setDeleting(null)}
+          onConfirm={() =>
+            history.deleteCondition.mutate(deleting.id, {
+              onSuccess: () => {
+                toast.success(`${deleting.label} deleted`)
+                setDeleting(null)
+              },
+            })
+          }
+        >
+          <p>
+            Only for an entry made by mistake. It is removed from this patient's record and from
+            every past visit, and it can't be undone.
+          </p>
+          {!deleting.ended_on && <p>If the condition is over, mark it ended instead.</p>}
+        </ConfirmDialog>
+      )}
       {dialog && (
         <ConditionDialog
           // A fresh dialog (and fresh inputs) for each condition opened.

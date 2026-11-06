@@ -1,6 +1,8 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import type { Schemas } from '@/api/client'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -8,6 +10,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { type PatientRecord, usePatientHistory, type VisitForm } from '@/lib/visit'
 
 type Relation = Schemas['FamilyHistoryIn']['relation']
+type Entry = PatientRecord['family_history'][number]
 
 /** Conditions in the patient's relatives, such as diabetes in a parent. */
 export function FamilyHistoryCard({
@@ -25,6 +28,7 @@ export function FamilyHistoryCard({
   const [condition, setCondition] = useState('')
   const [relation, setRelation] = useState<Relation | ''>('')
   const [note, setNote] = useState('')
+  const [deleting, setDeleting] = useState<Entry | null>(null)
 
   function add() {
     if (!relation) return
@@ -61,18 +65,36 @@ export function FamilyHistoryCard({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Remove ${entry.condition} (${entry.relation_label})`}
-                onClick={() => {
-                  if (window.confirm(`Remove ${entry.condition} in ${entry.relation_label}?`)) {
-                    history.removeFamilyHistory.mutate(entry.id)
-                  }
-                }}
+                aria-label={`Delete ${entry.condition} (${entry.relation_label})`}
+                onClick={() => setDeleting(entry)}
               >
                 <X />
               </Button>
             )}
           </div>
         ))}
+
+        {deleting && (
+          <ConfirmDialog
+            title={`Delete ${deleting.condition} (${deleting.relation_label})?`}
+            confirmLabel="Delete for good"
+            busy={history.deleteFamilyHistory.isPending}
+            onClose={() => setDeleting(null)}
+            onConfirm={() =>
+              history.deleteFamilyHistory.mutate(deleting.id, {
+                onSuccess: () => {
+                  toast.success('Family history entry deleted')
+                  setDeleting(null)
+                },
+              })
+            }
+          >
+            <p>
+              It is removed from this patient's record and from every past visit, and it can't be
+              undone.
+            </p>
+          </ConfirmDialog>
+        )}
 
         {canEdit && (
           <form

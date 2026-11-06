@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
@@ -32,6 +32,10 @@ class Clinic(models.Model):
 
     def local_now(self) -> datetime:
         return timezone.now().astimezone(ZoneInfo(self.timezone))
+
+    def local_date(self, moment: datetime) -> date:
+        """The clinic's calendar date at that moment."""
+        return moment.astimezone(ZoneInfo(self.timezone)).date()
 
     def get_settings(self) -> ClinicSettings:
         return ClinicSettings.model_validate(self.settings)

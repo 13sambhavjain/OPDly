@@ -977,8 +977,8 @@
         ]
       },
       "delete": {
-        "operationId": "patients_api_remove_condition",
-        "summary": "Remove Condition",
+        "operationId": "patients_api_delete_condition",
+        "summary": "Delete Condition",
         "parameters": [
           {
             "in": "path",
@@ -1004,7 +1004,7 @@
             "description": "No Content"
           }
         },
-        "description": "For an entry made by mistake. A condition that is over should be ended instead.",
+        "description": "Delete an entry made by mistake, for good, from every visit too (D-0011).\n\nA condition that is over is marked ended instead.",
         "tags": [
           "patients"
         ],
@@ -1064,8 +1064,8 @@
     },
     "/api/patients/{patient_id}/family-history/{entry_id}": {
       "delete": {
-        "operationId": "patients_api_remove_family_history",
-        "summary": "Remove Family History",
+        "operationId": "patients_api_delete_family_history",
+        "summary": "Delete Family History",
         "parameters": [
           {
             "in": "path",
@@ -1091,6 +1091,7 @@
             "description": "No Content"
           }
         },
+        "description": "Delete an entry made by mistake, for good, from every visit too (D-0011).",
         "tags": [
           "patients"
         ],
@@ -1215,6 +1216,35 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "visits_api_discard_visit",
+        "summary": "Discard Visit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Discard a visit that isn't finished, when the patient left before the checkup (D-0011).\n\nThe visit and its rows are deleted, and the token goes back to \"missed\" so\nthe patient can rejoin the queue. The patient's history is not touched.",
+        "tags": [
+          "visits"
+        ],
         "security": [
           {
             "RoleAuth": []
@@ -1404,11 +1434,12 @@
             "title": "Type",
             "type": "string"
           },
-          "unit": {
-            "default": "",
-            "maxLength": 20,
-            "title": "Unit",
-            "type": "string"
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitDef"
+            },
+            "title": "Units",
+            "type": "array"
           },
           "options": {
             "items": {
@@ -1490,6 +1521,44 @@
           "label"
         ],
         "title": "RelationOut",
+        "type": "object"
+      },
+      "UnitDef": {
+        "description": "A unit a number can be recorded in, with the range allowed in that unit.",
+        "properties": {
+          "unit": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          }
+        },
+        "required": [
+          "unit"
+        ],
+        "title": "UnitDef",
         "type": "object"
       },
       "VisitFormOut": {
@@ -2559,8 +2628,38 @@
           },
           {
             "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/Measurement"
           }
         ]
+      },
+      "Measurement": {
+        "additionalProperties": false,
+        "description": "A number recorded in one of its field's units.",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ],
+        "title": "Measurement",
+        "type": "object"
       },
       "PatientRecordOut": {
         "description": "A patient as the visit screen shows them: details, fields and history.",
@@ -2890,6 +2989,20 @@
           },
           "content": {
             "$ref": "#/components/schemas/VisitContent"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionOut"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "family_history": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyHistoryOut"
+            },
+            "title": "Family History",
+            "type": "array"
           }
         },
         "required": [
@@ -2897,7 +3010,9 @@
           "started_at",
           "status",
           "doctor_name",
-          "content"
+          "content",
+          "conditions",
+          "family_history"
         ],
         "title": "PastVisitOut",
         "type": "object"

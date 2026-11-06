@@ -48,7 +48,7 @@ Open http://localhost:5173. The web dev server forwards `/api`, `/admin` and `/s
 cd backend && python manage.py seed_demo           # first time
 cd backend && python manage.py seed_demo --reset   # start again
 ```
-This creates "Demo Clinic" with 30 made-up patients, past visits and four tokens in today's queue. Token 2 has special conditions and family history; token 3 is about 14 weeks pregnant. The command prints the demo logins (a doctor, a nurse, a shared nurse device, and an admin for `/admin`). Its OPD hours run 07:00–23:00 every day so the QR form is open whenever you try it. The patient form is at `/join/demo`, and the waiting-room screen is at `/display`.
+This creates "Demo Clinic" with 30 made-up patients, past visits and four tokens in today's queue. Token 2 has special conditions and family history; token 3 is about 14 weeks pregnant, and her past visit shows her at 6 weeks. Some old visits have a temperature recorded in °F. The command prints the demo logins (a doctor, a nurse, a shared nurse device, and an admin for `/admin`). Its OPD hours run 07:00–23:00 every day so the QR form is open whenever you try it. The patient form is at `/join/demo`, and the waiting-room screen is at `/display`.
 
 Never load real patient data into a development database.
 

@@ -9,6 +9,7 @@ export type Visit = Schemas['VisitOut']
 export type Content = Required<Schemas['VisitContent']>
 export type FieldDef = Schemas['FieldDef']
 export type FieldValue = Schemas['FieldValue']
+export type Measurement = Schemas['Measurement']
 export type Values = Record<string, FieldValue>
 export type VisitForm = Schemas['VisitFormOut']
 export type PatientRecord = Schemas['PatientRecordOut']
@@ -39,6 +40,20 @@ export function useVisitForm() {
   })
 }
 
+/** Discard a visit that isn't finished (D-0011). Its token goes back to "missed". */
+export function useDiscardVisit(visitId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      unwrap(api.DELETE('/api/visits/{visit_id}', { params: { path: { visit_id: visitId } } })),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['visit', visitId] })
+      queryClient.invalidateQueries({ queryKey: ['queue'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+}
+
 export function fullContent(content: Schemas['VisitContent']): Content {
   return {
     extra: {},
@@ -55,6 +70,30 @@ export function fullContent(content: Schemas['VisitContent']): Content {
 export function onlyFields(values: Values, fields: FieldDef[]): Values {
   const keys = new Set(fields.map((f) => f.key))
   return Object.fromEntries(Object.entries(values).filter(([key]) => keys.has(key)))
+}
+
+/** True when nothing at all is written in the visit. */
+export function isEmpty(content: Content): boolean {
+  const rows = [
+    content.symptoms,
+    content.medicines,
+    content.precautions,
+    content.procedures,
+    content.tests,
+  ]
+  const notes = [
+    content.notes,
+    content.symptoms_note,
+    content.medicines_note,
+    content.precautions_note,
+    content.procedures_note,
+    content.tests_note,
+  ]
+  return (
+    Object.keys(content.extra).length === 0 &&
+    rows.every((r) => r.length === 0) &&
+    notes.every((n) => !n.trim())
+  )
 }
 
 /**
@@ -302,7 +341,12 @@ export function useVisitDraft(visit: Visit, visitFields: FieldDef[], invalid: st
   else if (failure && dirty) status = failure
   else status = dirty ? { kind: 'unsaved' } : { kind: 'saved' }
 
-  return { draft, setDraft, status, dirty: dirty || saving, save }
+  /** Stop saving for good, e.g. once the visit is discarded. */
+  const halt = useCallback(() => {
+    stopped.current = true
+  }, [])
+
+  return { draft, setDraft, status, dirty: dirty || saving, save, halt }
 }
 
 export function useFinishVisit(visitId: number) {
@@ -349,7 +393,7 @@ export function usePatientHistory(visitId: number, patientId: number) {
           }),
         ),
     ),
-    removeCondition: usePatientMutation(visitId, (id: number) =>
+    deleteCondition: usePatientMutation(visitId, (id: number) =>
       unwrap(
         api.DELETE('/api/patients/{patient_id}/conditions/{condition_id}', {
           params: { path: { ...path, condition_id: id } },
@@ -359,7 +403,7 @@ export function usePatientHistory(visitId: number, patientId: number) {
     addFamilyHistory: usePatientMutation(visitId, (body: Schemas['FamilyHistoryIn']) =>
       unwrap(api.POST('/api/patients/{patient_id}/family-history', { params: { path }, body })),
     ),
-    removeFamilyHistory: usePatientMutation(visitId, (id: number) =>
+    deleteFamilyHistory: usePatientMutation(visitId, (id: number) =>
       unwrap(
         api.DELETE('/api/patients/{patient_id}/family-history/{entry_id}', {
           params: { path: { ...path, entry_id: id } },
@@ -374,12 +418,51 @@ export function pregnancyText(pregnancy: NonNullable<Condition['pregnancy']>): s
   return `${pregnancy.weeks} w ${pregnancy.days} d · due ${formatDate(pregnancy.due_date)}`
 }
 
-/** A stored value as text: "62.5 kg", "Yes", "18 Jul 2026". */
+const UNITS_KEY = 'opdly.units'
+
+function rememberedUnits(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(UNITS_KEY) ?? '{}') as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * The unit a new value starts in: the one last picked for this field on this
+ * device, or else the clinic's default (the field's first unit).
+ */
+export function startingUnit(field: FieldDef): string {
+  const units = (field.units ?? []).map((u) => u.unit)
+  const last = rememberedUnits()[field.key]
+  return last && units.includes(last) ? last : (units[0] ?? '')
+}
+
+export function rememberUnit(field: FieldDef, unit: string) {
+  try {
+    localStorage.setItem(UNITS_KEY, JSON.stringify({ ...rememberedUnits(), [field.key]: unit }))
+  } catch {
+    // Storage can be full or turned off; the default unit is used instead.
+  }
+}
+
+export function isMeasurement(value: FieldValue | undefined): value is Measurement {
+  return typeof value === 'object' && value !== null
+}
+
+/** A value stored without its field definition, e.g. of a field the clinic removed. */
+export function plainValueText(value: FieldValue): string {
+  return isMeasurement(value) ? `${value.value} ${value.unit}` : String(value)
+}
+
+/** A stored value as text: "62.5 kg", "38.2 °C", "Yes", "18 Jul 2026", "130/85 mmHg". */
 export function valueText(field: FieldDef, value: FieldValue | undefined): string {
   if (value === undefined || value === '') return ''
+  if (isMeasurement(value)) return plainValueText(value)
   if (field.type === 'yes_no') return value ? 'Yes' : 'No'
   if (field.type === 'date') return formatDate(String(value))
-  return field.unit ? `${value} ${field.unit}` : String(value)
+  const unit = field.units?.[0]?.unit
+  return unit ? `${value} ${unit}` : String(value)
 }
 
 /** The condition's filled fields, e.g. { label: 'Allergic to', value: 'Penicillin' }. */

@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from .units import convertible
+
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -83,6 +85,24 @@ class PermissionSettings(BaseModel):
 FieldType = Literal["number", "text", "date", "choice", "yes_no"]
 
 
+def _check_range(low: float | None, high: float | None, where: str):
+    if low is not None and high is not None and low > high:
+        raise ValueError(f"{where}: min_value is above max_value")
+
+
+class UnitDef(BaseModel):
+    """A unit a number can be recorded in, with the range allowed in that unit."""
+
+    unit: str = Field(min_length=1, max_length=20)
+    min_value: float | None = None
+    max_value: float | None = None
+
+    @model_validator(mode="after")
+    def valid(self):
+        _check_range(self.min_value, self.max_value, f"unit {self.unit!r}")
+        return self
+
+
 class FieldDef(BaseModel):
     """A clinic-defined field (D-0001).
 
@@ -93,10 +113,15 @@ class FieldDef(BaseModel):
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*$", max_length=40)
     label: str = Field(min_length=1, max_length=60)
     type: FieldType = "text"
-    unit: str = Field(default="", max_length=20)
+    # A number field: the units a value can be recorded in, each with its own
+    # range. The first is the default. A value is stored with its unit, so
+    # changing the default later doesn't change old values (D-0009).
+    # Any other field: at most one, shown beside the box (e.g. mmHg for BP).
+    units: list[UnitDef] = Field(default_factory=list)
     options: list[str] = Field(default_factory=list)
     # Must be filled in before the visit is finished.
     required: bool = False
+    # The range of a number field without units.
     min_value: float | None = None
     max_value: float | None = None
     # A built-in calculation shown with a date. New calculations need a code change.
@@ -104,19 +129,32 @@ class FieldDef(BaseModel):
 
     @model_validator(mode="after")
     def consistent(self):
+        where = f"field {self.key!r}"
         if self.type == "choice" and not self.options:
-            raise ValueError(f"field {self.key!r}: a choice field needs options")
-        if self.type != "number" and (self.min_value is not None or self.max_value is not None):
-            raise ValueError(f"field {self.key!r}: only number fields have a range")
-        if (
-            self.min_value is not None
-            and self.max_value is not None
-            and self.min_value > self.max_value
-        ):
-            raise ValueError(f"field {self.key!r}: min_value is above max_value")
+            raise ValueError(f"{where}: a choice field needs options")
+        has_range = self.min_value is not None or self.max_value is not None
+        if self.type != "number":
+            if has_range or any(
+                u.min_value is not None or u.max_value is not None for u in self.units
+            ):
+                raise ValueError(f"{where}: only number fields have a range")
+            if len(self.units) > 1:
+                raise ValueError(f"{where}: only number fields can have several units")
+        elif self.units:
+            if has_range:
+                raise ValueError(f"{where}: put the range on each unit")
+            names = [u.unit for u in self.units]
+            if len(names) != len(set(names)):
+                raise ValueError(f"{where}: a unit is listed twice")
+            if not all(convertible(names[0], name) for name in names):
+                raise ValueError(f"{where}: OPDly can't convert between {', '.join(names)}")
+        _check_range(self.min_value, self.max_value, where)
         if self.calculation and self.type != "date":
-            raise ValueError(f"field {self.key!r}: the pregnancy calculation needs a date field")
+            raise ValueError(f"{where}: the pregnancy calculation needs a date field")
         return self
+
+    def unit_def(self, unit: str) -> UnitDef | None:
+        return next((u for u in self.units if u.unit == unit), None)
 
 
 def _unique_keys(items: list, what: str):
@@ -139,21 +177,33 @@ def _default_patient_fields() -> list[FieldDef]:
 def _default_visit_fields() -> list[FieldDef]:
     return [
         FieldDef(
-            key="weight", label="Weight", type="number", unit="kg", min_value=0.3, max_value=300
+            key="weight",
+            label="Weight",
+            type="number",
+            units=[UnitDef(unit="kg", min_value=0.3, max_value=300)],
         ),
         FieldDef(
             key="temperature",
             label="Temperature",
             type="number",
-            unit="°F",
-            min_value=90,
-            max_value=110,
+            units=[
+                UnitDef(unit="°C", min_value=32, max_value=43),
+                UnitDef(unit="°F", min_value=90, max_value=110),
+            ],
         ),
         FieldDef(
-            key="pulse", label="Pulse", type="number", unit="/min", min_value=20, max_value=250
+            key="pulse",
+            label="Pulse",
+            type="number",
+            units=[UnitDef(unit="/min", min_value=20, max_value=250)],
         ),
-        FieldDef(key="bp", label="BP", type="text", unit="mmHg"),
-        FieldDef(key="spo2", label="SpO2", type="number", unit="%", min_value=50, max_value=100),
+        FieldDef(key="bp", label="BP", type="text", units=[UnitDef(unit="mmHg")]),
+        FieldDef(
+            key="spo2",
+            label="SpO2",
+            type="number",
+            units=[UnitDef(unit="%", min_value=50, max_value=100)],
+        ),
     ]
 
 

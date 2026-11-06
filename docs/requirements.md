@@ -55,10 +55,10 @@ This document is the source of truth for what version 1 does. The reasons behind
 - Special conditions and family history belong to the patient's record, so they carry over to every visit.
   - A condition that is over is marked ended and stays on the record as past.
   - An entry made by mistake is deleted. Deleting asks for confirmation, warns that the entry is gone for good, and can't be undone.
-  - A condition from the list shows the list's current name, so renaming a list item renames it on every record. Renaming is only for fixing the wording; a new meaning needs a new list item.
+  - A special condition from the clinic's list shows the list's current name, so renaming a list item renames it on every record. Renaming is only for fixing the wording; a new meaning needs a new list item. Family history keeps the name as typed or picked.
   - A past visit shows the history as it stood on its date: conditions added by then and not yet ended, and family history added by then ([D-0011](decisions/0011-history-by-reference.md)).
 - **Clinic-defined fields** are either recorded at each visit (for example weight and BP) or kept on the patient's record (for example blood group). A clinic can make a field required before the visit is finished.
-- A number can be recorded in one of its field's units, and is stored with that unit. Temperature is in °C by default, and can be switched to °F on the screen.
+- A number can be recorded in one of its field's units, and is stored with that unit, so changing the default unit later doesn't change old values. Each unit has its own range. Temperature is in °C by default, and can be switched to °F on the screen; each device remembers the unit it used last for a field.
 - For returning patients, **past records load automatically**.
 - The screen then has these sections, each with its own free-text note:
   - symptoms, each with how long it has lasted

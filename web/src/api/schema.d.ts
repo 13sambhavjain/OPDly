@@ -414,10 +414,12 @@ export interface paths {
         put: operations["patients_api_update_condition"];
         post?: never;
         /**
-         * Remove Condition
-         * @description For an entry made by mistake. A condition that is over should be ended instead.
+         * Delete Condition
+         * @description Delete an entry made by mistake, for good, from every visit too (D-0011).
+         *
+         *     A condition that is over is marked ended instead.
          */
-        delete: operations["patients_api_remove_condition"];
+        delete: operations["patients_api_delete_condition"];
         options?: never;
         head?: never;
         patch?: never;
@@ -450,8 +452,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove Family History */
-        delete: operations["patients_api_remove_family_history"];
+        /**
+         * Delete Family History
+         * @description Delete an entry made by mistake, for good, from every visit too (D-0011).
+         */
+        delete: operations["patients_api_delete_family_history"];
         options?: never;
         head?: never;
         patch?: never;
@@ -492,7 +497,14 @@ export interface paths {
          */
         put: operations["visits_api_save_visit"];
         post?: never;
-        delete?: never;
+        /**
+         * Discard Visit
+         * @description Discard a visit that isn't finished, when the patient left before the checkup (D-0011).
+         *
+         *     The visit and its rows are deleted, and the token goes back to "missed" so
+         *     the patient can rejoin the queue. The patient's history is not touched.
+         */
+        delete: operations["visits_api_discard_visit"];
         options?: never;
         head?: never;
         patch?: never;
@@ -583,11 +595,8 @@ export interface components {
              * @enum {string}
              */
             type: "number" | "text" | "date" | "choice" | "yes_no";
-            /**
-             * Unit
-             * @default
-             */
-            unit: string;
+            /** Units */
+            units?: components["schemas"]["UnitDef"][];
             /** Options */
             options?: string[];
             /**
@@ -611,6 +620,18 @@ export interface components {
             value: "mother" | "father" | "sister" | "brother" | "daughter" | "son" | "grandparent" | "other";
             /** Label */
             label: string;
+        };
+        /**
+         * UnitDef
+         * @description A unit a number can be recorded in, with the range allowed in that unit.
+         */
+        UnitDef: {
+            /** Unit */
+            unit: string;
+            /** Min Value */
+            min_value?: number | null;
+            /** Max Value */
+            max_value?: number | null;
         };
         /**
          * VisitFormOut
@@ -1067,7 +1088,17 @@ export interface components {
             /** Recorded By */
             recorded_by: string;
         };
-        FieldValue: boolean | number | string;
+        FieldValue: boolean | number | string | components["schemas"]["Measurement"];
+        /**
+         * Measurement
+         * @description A number recorded in one of its field's units.
+         */
+        Measurement: {
+            /** Value */
+            value: number;
+            /** Unit */
+            unit: string;
+        };
         /**
          * PatientRecordOut
          * @description A patient as the visit screen shows them: details, fields and history.
@@ -1247,6 +1278,10 @@ export interface components {
             /** Doctor Name */
             doctor_name: string;
             content: components["schemas"]["VisitContent"];
+            /** Conditions */
+            conditions: components["schemas"]["ConditionOut"][];
+            /** Family History */
+            family_history: components["schemas"]["FamilyHistoryOut"][];
         };
         /** SymptomItem */
         SymptomItem: {
@@ -1960,7 +1995,7 @@ export interface operations {
             };
         };
     };
-    patients_api_remove_condition: {
+    patients_api_delete_condition: {
         parameters: {
             query?: never;
             header?: never;
@@ -2007,7 +2042,7 @@ export interface operations {
             };
         };
     };
-    patients_api_remove_family_history: {
+    patients_api_delete_family_history: {
         parameters: {
             query?: never;
             header?: never;
@@ -2097,6 +2132,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VisitOut"];
                 };
+            };
+        };
+    };
+    visits_api_discard_visit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

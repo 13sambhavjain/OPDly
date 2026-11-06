@@ -40,7 +40,8 @@ VISITS_ANY_AGE = [
         "notes": "Viral fever likely. Throat normal.",
         "medicines": [("Paracetamol 500 mg", "1 tab", "1-0-1", "After food", "3 days")],
         "precautions": ["Plenty of fluids", "Rest"],
-        "extra": {"temperature": 100.8},
+        # Recorded in °F, before the default became °C. It keeps its unit.
+        "extra": {"temperature": {"value": 100.8, "unit": "°F"}},
     },
     {
         "symptoms": [("Cough", "1 week")],
@@ -193,7 +194,7 @@ class Command(BaseCommand):
             templates = VISITS_ANY_AGE + (VISITS_ADULT if adult else [])
             for _ in range(rng.randint(1, 3)):
                 started = now - timedelta(days=rng.randint(7, 400), hours=rng.randint(0, 8))
-                extra = {"weight": rng.randint(48, 85)} if adult else {}
+                extra = {"weight": {"value": rng.randint(48, 85), "unit": "kg"}} if adult else {}
                 _make_visit(clinic, patient, doctor, started, rng.choice(templates), extra)
 
     def _history(self, clinic, doctor, patient: Patient):
@@ -220,6 +221,9 @@ class Command(BaseCommand):
         )
         patient.extra = {"blood_group": "B+"}
         patient.save(update_fields=["extra"])
+        first = Visit.objects.filter(patient=patient).order_by("started_at").first()
+        if first:
+            _recorded_at(patient, first.started_at)
 
     def _pregnant_patient(self, clinic, doctor) -> Patient:
         """A patient about 14 weeks pregnant, to show the pregnancy weeks and due date."""
@@ -257,7 +261,9 @@ class Command(BaseCommand):
             "tests": ["CBC", "Blood group", "Ultrasound (dating scan)"],
         }
         started = timezone.now() - timedelta(days=58)
-        _make_visit(clinic, patient, doctor, started, first_visit, {"weight": 54, "bp": "110/70"})
+        extra = {"weight": {"value": 54, "unit": "kg"}, "bp": "110/70"}
+        _make_visit(clinic, patient, doctor, started, first_visit, extra)
+        _recorded_at(patient, started)
         return patient
 
     def _queue_today(self, queue: Queue, patients: list[Patient], pregnant: Patient):
@@ -290,6 +296,12 @@ class Command(BaseCommand):
                 "language": "hi",
             },
         )
+
+
+def _recorded_at(patient: Patient, when):
+    """Date the patient's history from their first visit, so past visits show it (D-0011)."""
+    for model in (PatientCondition, FamilyHistory):
+        model.objects.filter(patient=patient).update(recorded_at=when)
 
 
 def _intake(patient: Patient, name_variant: bool = False) -> dict:

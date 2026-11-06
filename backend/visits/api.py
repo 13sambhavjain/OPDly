@@ -7,7 +7,7 @@ from ninja.errors import HttpError
 from accounts.models import Role, User
 from accounts.permissions import allowed_out, can
 from accounts.security import doctor_auth, nurse_auth
-from patients.schemas import patient_record_out
+from patients.schemas import PatientHistory, patient_record_out
 from queues import services as queue_services
 from queues.models import Token
 
@@ -20,6 +20,19 @@ router = Router(tags=["visits"], auth=nurse_auth)
 PAST_VISITS = 20
 
 
+def _past_visit_out(past: Visit, history: PatientHistory) -> PastVisitOut:
+    conditions, family_history = history.on(history.clinic.local_date(past.started_at))
+    return PastVisitOut(
+        id=past.pk,
+        started_at=past.started_at,
+        status=past.status,
+        doctor_name=past.doctor.display_name if past.doctor else "",
+        content=services.content_out(past, list(past.orders.all())),
+        conditions=conditions,
+        family_history=family_history,
+    )
+
+
 def visit_out(visit: Visit, user: User) -> VisitOut:
     clinic = visit.patient.clinic
     past = (
@@ -29,6 +42,7 @@ def visit_out(visit: Visit, user: User) -> VisitOut:
         .prefetch_related("orders")
         .order_by("-started_at")[:PAST_VISITS]
     )
+    history = PatientHistory(visit.patient, clinic)
     return VisitOut(
         id=visit.pk,
         status=visit.status,
@@ -39,16 +53,7 @@ def visit_out(visit: Visit, user: User) -> VisitOut:
         token_number=visit.token.number if visit.token else None,
         patient=patient_record_out(visit.patient, clinic),
         content=services.content_out(visit),
-        past_visits=[
-            PastVisitOut(
-                id=v.pk,
-                started_at=v.started_at,
-                status=v.status,
-                doctor_name=v.doctor.display_name if v.doctor else "",
-                content=services.content_out(v, list(v.orders.all())),
-            )
-            for v in past
-        ],
+        past_visits=[_past_visit_out(v, history) for v in past],
     )
 
 
@@ -111,6 +116,26 @@ def save_visit(request: HttpRequest, visit_id: int, data: VisitIn):
             409, "This visit was changed on another device. Reload to see the latest."
         ) from None
     return visit_out(visit, request.auth)
+
+
+@router.delete("/{visit_id}", response={204: None})
+def discard_visit(request: HttpRequest, visit_id: int):
+    """Discard a visit that isn't finished, when the patient left before the checkup (D-0011).
+
+    The visit and its rows are deleted, and the token goes back to "missed" so
+    the patient can rejoin the queue. The patient's history is not touched.
+    """
+    if not can(request.auth, "start_visit"):
+        raise HttpError(403, "You don't have permission to discard a visit.")
+    visit = _visit(request, visit_id, for_update=True)
+    if visit.status != Visit.Status.IN_PROGRESS:
+        raise HttpError(409, "A finished visit can't be discarded.")
+    token = visit.token
+    visit.delete()
+    if token:
+        token.status = Token.Status.MISSED
+        token.save(update_fields=["status", "updated_at"])
+    return Status(204, None)
 
 
 @router.post("/{visit_id}/finish", response=VisitOut, auth=doctor_auth)

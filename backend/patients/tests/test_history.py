@@ -128,22 +128,41 @@ def test_update_a_condition(doctor_client, patient):
     assert doctor_client.put_json(url, {"values": {"lmp": "soon"}}).status_code == 422
 
 
-def test_a_removed_condition_disappears(doctor_client, patient, record):
+def test_a_deleted_condition_is_gone_for_good(doctor_client, patient, record):
     entry = add(doctor_client, patient, key="asthma").data
     url = f"/patients/{patient.pk}/conditions/{entry['id']}"
     assert doctor_client.delete_json(url).status_code == 204
     assert record()["conditions"] == []
     assert doctor_client.delete_json(url).status_code == 404
-    # It was marked removed, not deleted.
-    assert PatientCondition.objects.get(pk=entry["id"]).removed_by.username == "doctor"
+    assert not PatientCondition.objects.filter(pk=entry["id"]).exists()
 
 
-def test_a_condition_the_clinic_later_drops_keeps_its_label(doctor_client, patient, clinic, record):
-    add(doctor_client, patient, key="epilepsy")
+def test_an_ended_condition_stays_on_the_record(doctor_client, patient, record):
+    entry = add(doctor_client, patient, key="asthma").data
+    url = f"/patients/{patient.pk}/conditions/{entry['id']}"
+    doctor_client.put_json(url, {"ended_on": "2026-10-26"})
+    [condition] = record()["conditions"]
+    assert condition["ended_on"] == "2026-10-26"
+
+
+def test_a_condition_shows_the_lists_current_name(doctor_client, patient, clinic, record):
+    entry = add(doctor_client, patient, key="thyroid").data
+    assert entry["label"] == "Thyroid disorder"
+    renamed = {"key": "thyroid", "label": "Hypothyroidism"}
+    clinic.settings = {"lists": {"conditions": [renamed]}}
+    clinic.save()
+    [condition] = record()["conditions"]
+    assert condition["label"] == "Hypothyroidism"
+
+    # Saving the condition keeps its stored name in step with the list...
+    url = f"/patients/{patient.pk}/conditions/{entry['id']}"
+    doctor_client.put_json(url, {"note": "On thyroxine"})
+    # ...which it shows once the clinic removes the item from the list.
     clinic.settings = {"lists": {"conditions": [{"key": "asthma", "label": "Asthma"}]}}
     clinic.save()
     [condition] = record()["conditions"]
-    assert condition["label"] == "Epilepsy"
+    assert condition["label"] == "Hypothyroidism"
+    assert condition["highlight"] is False
 
 
 def test_family_history(doctor_client, patient, record):
@@ -170,6 +189,9 @@ def test_family_history(doctor_client, patient, record):
     ]
     assert doctor_client.delete_json(f"{url}/{history[0]['id']}").status_code == 204
     assert [f["condition"] for f in record()["family_history"]] == ["Hypertension"]
+    # Deleted for good: the same entry can be recorded again.
+    body = {"condition": "Diabetes", "relation": "father"}
+    assert doctor_client.post_json(url, body).status_code == 201
 
 
 def test_patient_fields(doctor_client, patient, record):

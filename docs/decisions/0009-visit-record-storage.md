@@ -1,7 +1,7 @@
 # D-0009: How the visit record is stored and saved
 
 - **Date:** 2026-10-25, revised 2026-10-27 (merging changes from another device) and 2026-10-30 (the user's review)
-- **Status:** accepted on 2026-10-30, after the user's review. Superseded in part by [D-0011](0011-history-by-reference.md): finished visits don't keep copies of the history. Parts marked *to build* are decided but not built yet; they are the slice 2 follow-up in the [roadmap](../roadmap.md).
+- **Status:** accepted on 2026-10-30, after the user's review. Superseded in part by [D-0011](0011-history-by-reference.md): finished visits don't keep copies of the history. The parts that were marked *to build* were built on 2026-11-07, in the slice 2 follow-up.
 
 ## In short
 - OPDly is built for one clinic. Every rule is still read through the clinic, so making a fixed rule into a clinic setting later is a small change.
@@ -22,13 +22,13 @@ The visit screen needs the fields and lists from [D-0001](0001-clinic-configurab
 
 ### Field values
 - A value is stored under the field's key, next to the record it describes: on the patient (for example blood group) or on the visit (for example weight). A key never changes. A field that is removed stops showing, but values already stored are kept.
-- *To build:* a number field can allow several units, the first being the default, each with its own range. Its value is stored with its unit, for example `{"value": 37.8, "unit": "°C"}`. Temperature allows °C (the default) and °F, chosen on the screen per value. Old values keep their meaning whatever the default becomes. Dose rules (slice 3) convert to one unit before they compare.
+- a number field can allow several units, the first being the default, each with its own range. Its value is stored with its unit, for example `{"value": 37.8, "unit": "°C"}`. Temperature allows °C (the default) and °F, chosen on the screen per value. Old values keep their meaning whatever the default becomes. Dose rules (slice 3) convert to one unit before they compare.
 
 ### Patient history
 - Special conditions and family history are rows on the patient, not on a visit.
-- *To build:* a condition picked from the list points at the list item by its key, and shows the item's current name. Renaming "Thyroid disorder" to "Hypothyroidism" renames it everywhere on the current record. The name is also kept with the row, for when the item has since been removed from the list. A condition typed by hand keeps its own name.
-- *To build:* a condition that is over is marked **ended** and stays on the record as past. One added by mistake is **deleted** for real. This replaces the "marked removed but kept" rule of the first version.
-- *To build:* when a visit is finished, it keeps a copy of the patient's conditions, family history and patient fields as they were. Old visits show what the doctor saw, even after the current record changes or an entry is deleted. Only an administrator can change or erase those copies, for example for a request to erase a patient's data.
+- a condition picked from the list points at the list item by its key, and shows the item's current name. Renaming "Thyroid disorder" to "Hypothyroidism" renames it everywhere on the current record. The name is also kept with the row, for when the item has since been removed from the list. A condition typed by hand keeps its own name.
+- a condition that is over is marked **ended** and stays on the record as past. One added by mistake is **deleted** for real. This replaces the "marked removed but kept" rule of the first version.
+- *Superseded by D-0011:* when a visit is finished, it keeps a copy of the patient's conditions, family history and patient fields as they were. Old visits show what the doctor saw, even after the current record changes or an entry is deleted. Only an administrator can change or erase those copies, for example for a request to erase a patient's data.
 
 ### Saving a visit
 - Everything written in a visit is saved as one document, with a version number that goes up by one on every save. A version is like a commit number, but the history of each save isn't kept. Who changed what and when goes into the activity log (roadmap slice 9), recorded at meaningful points rather than on every autosave.

@@ -69,8 +69,9 @@ class Relation(models.TextChoices):
 class HistoryEntry(ClinicScoped):
     """Base for entries in a patient's history.
 
-    An entry made by mistake is marked removed rather than deleted, so the
-    record shows what was there.
+    The history is stored once, here. A past visit shows the entries as they
+    stood on its date, worked out from when each was recorded (and ended).
+    An entry made by mistake is deleted for good (D-0011).
     """
 
     patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="+")
@@ -79,10 +80,6 @@ class HistoryEntry(ClinicScoped):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
     recorded_at = models.DateTimeField(auto_now_add=True)
-    removed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
-    )
-    removed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         abstract = True
@@ -93,8 +90,8 @@ class PatientCondition(HistoryEntry):
 
     # The key on the clinic's condition list, or empty for one typed by hand.
     key = models.CharField(max_length=40, blank=True)
-    # Copied from the list when recorded, so the entry keeps its meaning if the
-    # clinic renames or removes the condition later.
+    # The name to show. A condition from the list shows the list's current
+    # name; this copy is used once the clinic removes it from the list (D-0009).
     label = models.CharField(max_length=100)
     # Values of the condition's own fields, e.g. the LMP for a pregnancy.
     values = models.JSONField(default=dict, blank=True)

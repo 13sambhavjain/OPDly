@@ -99,3 +99,33 @@ def test_clinic_can_let_nurses_start_visits(nurse_client, doctor_client, clinic,
     doctor_client.post_json(f"/visits/{visit.pk}/finish")
     visit.refresh_from_db()
     assert visit.doctor == doctor
+
+
+def test_discard_a_visit_the_patient_left_before(doctor_client, token_id):
+    visit = start(doctor_client, token_id).data
+    test = {"uid": "6f1c3a52-6f43-4a4b-9d0a-5f9b6f2e1c11", "name": "CBC"}
+    doctor_client.put_json(f"/visits/{visit['id']}", {"version": 0, "tests": [test]})
+
+    assert doctor_client.delete_json(f"/visits/{visit['id']}").status_code == 204
+    assert doctor_client.get_json(f"/visits/{visit['id']}").status_code == 404
+    [token] = doctor_client.get_json("/queue/today").data["tokens"]
+    assert token["status"] == "missed"
+    assert token["visit_id"] is None
+    # If the patient comes back, a new visit can start from the same token.
+    assert start(doctor_client, token_id).status_code == 201
+
+
+def test_a_finished_visit_cant_be_discarded(doctor_client, token_id):
+    visit_id = start(doctor_client, token_id).data["id"]
+    doctor_client.post_json(f"/visits/{visit_id}/finish")
+    response = doctor_client.delete_json(f"/visits/{visit_id}")
+    assert response.status_code == 409
+    assert doctor_client.get_json(f"/visits/{visit_id}").status_code == 200
+
+
+def test_whoever_may_start_a_visit_may_discard_one(doctor_client, nurse_client, clinic, token_id):
+    visit_id = start(doctor_client, token_id).data["id"]
+    assert nurse_client.delete_json(f"/visits/{visit_id}").status_code == 403
+    clinic.settings = {"permissions": {"start_visit": "nurse"}}
+    clinic.save()
+    assert nurse_client.delete_json(f"/visits/{visit_id}").status_code == 204

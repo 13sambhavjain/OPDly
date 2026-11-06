@@ -2,10 +2,11 @@ import { AlertCircle, ArrowLeft, Check, LoaderCircle, Pencil } from 'lucide-reac
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EditPatientDialog } from '@/components/EditPatientDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { ConditionsCard } from '@/components/visit/ConditionsCard'
 import { FamilyHistoryCard } from '@/components/visit/FamilyHistoryCard'
@@ -16,12 +17,17 @@ import { VisitSummary } from '@/components/visit/VisitSummary'
 import { atLeast, useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
 import {
+  type Condition,
   conditionDetails,
   type Content,
+  fullContent,
+  isEmpty,
   type Medicine,
   type Order,
+  pregnancyText,
   type SaveStatus,
   type Symptom,
+  useDiscardVisit,
   useFinishVisit,
   useVisit,
   useVisitDraft,
@@ -44,8 +50,11 @@ export function VisitPage() {
 
   // The clinic decides who may write what (D-0010); the visit says what this user may do.
   const { allowed, patient } = visit.data
-  const editable = allowed.write_visit && visit.data.status === 'in_progress'
+  const inProgress = visit.data.status === 'in_progress'
+  const editable = allowed.write_visit && inProgress
   const canFinish = atLeast(me.role, 'doctor')
+  // Whoever may start a visit may discard one that isn't finished (D-0011).
+  const canDiscard = allowed.start_visit && inProgress
 
   return (
     <div className="grid gap-6">
@@ -64,11 +73,20 @@ export function VisitPage() {
               visit={visit.data}
               form={form.data}
               canFinish={canFinish}
+              canDiscard={canDiscard}
             />
           ) : (
             <Card>
               <CardHeader>
                 <CardTitle>This visit</CardTitle>
+                {canDiscard && (
+                  <CardAction>
+                    <DiscardVisit
+                      visit={visit.data}
+                      written={!isEmpty(fullContent(visit.data.content))}
+                    />
+                  </CardAction>
+                )}
               </CardHeader>
               <CardContent>
                 <VisitSummary content={visit.data.content} visitFields={form.data.visit_fields} />
@@ -166,17 +184,25 @@ function VisitEditor({
   visit,
   form,
   canFinish,
+  canDiscard,
 }: {
   visit: Visit
   form: VisitForm
   canFinish: boolean
+  canDiscard: boolean
 }) {
   const navigate = useNavigate()
   // Fields whose typed text can't be saved yet, with the reason.
   const [problems, setProblems] = useState<Record<string, string>>({})
   const invalid = Object.values(problems)[0] ?? null
-  const { draft, setDraft, status, dirty, save } = useVisitDraft(visit, form.visit_fields, invalid)
+  const { draft, setDraft, status, dirty, save, halt } = useVisitDraft(
+    visit,
+    form.visit_fields,
+    invalid,
+  )
   const finish = useFinishVisit(visit.id)
+  // Set once the visit is discarded, so leaving doesn't try to save it.
+  const discarded = useRef(false)
 
   /** A setter for one part of the draft, e.g. set('notes')('Fever 3 days'). */
   const set =
@@ -187,7 +213,10 @@ function VisitEditor({
   // Leaving the screen saves first. If that fails, ask before dropping changes.
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && status.kind !== 'conflict' && currentLocation.pathname !== nextLocation.pathname,
+      dirty &&
+      !discarded.current &&
+      status.kind !== 'conflict' &&
+      currentLocation.pathname !== nextLocation.pathname,
   )
   const leaving = useRef(false)
   useEffect(() => {
@@ -204,7 +233,7 @@ function VisitEditor({
   useBeforeUnload(
     useCallback(
       (event: BeforeUnloadEvent) => {
-        if (dirty) event.preventDefault()
+        if (dirty && !discarded.current) event.preventDefault()
       },
       [dirty],
     ),
@@ -245,7 +274,7 @@ function VisitEditor({
           <CardHeader>
             <CardTitle>Visit details</CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+          <CardContent className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
             {form.visit_fields.map((field) => (
               <FieldInput
                 key={field.key}
@@ -345,22 +374,85 @@ function VisitEditor({
         onNote={set('tests_note')}
       />
 
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t bg-background px-4 py-3 sm:mx-0 sm:rounded-lg sm:border">
+      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background px-4 py-3 sm:mx-0 sm:rounded-lg sm:border">
         <SaveState status={status} onRetry={save} />
-        {canFinish ? (
-          <Button
-            className="ml-auto"
-            disabled={finish.isPending || status.kind === 'conflict'}
-            onClick={finishVisit}
-          >
-            Finish visit
-          </Button>
-        ) : (
-          <span className="ml-auto text-sm text-muted-foreground">
-            The doctor finishes the visit.
-          </span>
-        )}
+        <div className="ml-auto flex items-center gap-3">
+          {canDiscard && (
+            <DiscardVisit
+              visit={visit}
+              written={!isEmpty(draft)}
+              onDiscarded={() => {
+                discarded.current = true
+                halt()
+              }}
+            />
+          )}
+          {canFinish ? (
+            <Button disabled={finish.isPending || status.kind === 'conflict'} onClick={finishVisit}>
+              Finish visit
+            </Button>
+          ) : (
+            <span className="text-sm text-muted-foreground">The doctor finishes the visit.</span>
+          )}
+        </div>
       </div>
+    </>
+  )
+}
+
+/**
+ * For a patient who left before the checkup (D-0011). It asks first when
+ * anything was written, because the visit is deleted for good.
+ */
+function DiscardVisit({
+  visit,
+  written,
+  onDiscarded,
+}: {
+  visit: Visit
+  written: boolean
+  onDiscarded?: () => void
+}) {
+  const navigate = useNavigate()
+  const discard = useDiscardVisit(visit.id)
+  const [asking, setAsking] = useState(false)
+  const token = visit.token_number ? `Token ${visit.token_number}` : 'The token'
+
+  function run() {
+    discard.mutate(undefined, {
+      onSuccess: () => {
+        onDiscarded?.()
+        toast.success(`Visit discarded. ${token} is marked missed.`)
+        navigate('/queue')
+      },
+    })
+  }
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className="text-destructive"
+        disabled={discard.isPending}
+        onClick={() => (written ? setAsking(true) : run())}
+      >
+        Discard visit
+      </Button>
+      {asking && (
+        <ConfirmDialog
+          title="Discard this visit?"
+          confirmLabel="Discard for good"
+          busy={discard.isPending}
+          onClose={() => setAsking(false)}
+          onConfirm={run}
+        >
+          <p>Everything written in it is deleted, and it can't be undone.</p>
+          <p>
+            {token} goes back to missed, so the patient can rejoin the queue. Special conditions and
+            family history stay on the patient's record.
+          </p>
+        </ConfirmDialog>
+      )}
     </>
   )
 }
@@ -432,7 +524,12 @@ function PastVisits({ visit, form }: { visit: Visit; form: VisitForm }) {
                   </p>
                 )}
               </summary>
-              <div className="mt-3">
+              <div className="mt-3 grid gap-3">
+                <PastHistory
+                  conditions={past.conditions}
+                  familyHistory={past.family_history}
+                  form={form}
+                />
                 <VisitSummary content={past.content} visitFields={form.visit_fields} />
               </div>
             </details>
@@ -440,5 +537,40 @@ function PastVisits({ visit, form }: { visit: Visit; form: VisitForm }) {
         })}
       </CardContent>
     </Card>
+  )
+}
+
+/** The patient's history as it stood on a past visit's date (D-0011). */
+function PastHistory({
+  conditions,
+  familyHistory,
+  form,
+}: {
+  conditions: Condition[]
+  familyHistory: Visit['past_visits'][number]['family_history']
+  form: VisitForm
+}) {
+  if (conditions.length === 0 && familyHistory.length === 0) return null
+  const conditionText = (c: Condition) => {
+    const details = c.pregnancy
+      ? [pregnancyText(c.pregnancy)]
+      : conditionDetails(c, form).map((d) => d.value)
+    const text = details.length > 0 ? `${c.label}: ${details.join(', ')}` : c.label
+    return c.ended_on ? `${text} (ended ${formatDate(c.ended_on)})` : text
+  }
+  return (
+    <div className="grid gap-0.5">
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        History on this date
+      </p>
+      {conditions.length > 0 && (
+        <p className="text-sm">{conditions.map(conditionText).join(' · ')}</p>
+      )}
+      {familyHistory.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Family: {familyHistory.map((f) => `${f.condition} (${f.relation_label})`).join(', ')}
+        </p>
+      )}
+    </div>
   )
 }
