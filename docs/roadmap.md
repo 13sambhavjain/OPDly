@@ -27,25 +27,19 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
 | 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001). Permissions are already on the Settings screen (D-0010) | — |
 
-**Queued for the next batch: the slice 2 follow-up**, before slice 3, from the user's review of [D-0009](decisions/0009-visit-record-storage.md) on 2026-10-30:
-- Numbers stored with their unit; temperature in °C by default, switchable to °F on the screen.
-- Conditions from the list show the list's current name.
-- "Ended" stays on the record; "delete" removes an entry for real.
-- How past visits show the patient's history: copies or references (open, question 3 below).
-- Discarding an unfinished visit (proposed, question 5).
-
-Questions raised on 2026-10-30, and where they stand:
-1. **Deleting an entry (decided):** no undo. Delete asks for confirmation, with a warning that the entry is gone for good, everywhere. A condition that is over is marked ended (resolved) instead. There is no "removed since the last visit" line.
-2. **Renaming a list item (decided):** renaming is only for fixing the wording. A new meaning needs a new item, and the old one is retired. The settings screen (slice 10) warns "used on N patients".
-3. **Copies or references (open):** the user asked why finished visits would keep copies rather than point at the patient's record. Recommended: drop the copies, and have each past visit show the history as it stood on its date, worked out from each entry's "added on" and "ended on" dates. That changes D-0009, so it needs a new decision first.
-4. **Wrong-patient entries:** no longer an issue if deleting removes an entry everywhere.
-5. **Discarding an unfinished visit (proposed):** the patient leaves after the visit was started, without a checkup. A "Discard visit" action for unfinished visits would delete the visit and send the token back to "missed". A patient who leaves before the visit starts already has "Cancel token" and "Missed".
+**Queued for the next batch: the slice 2 follow-up**, before slice 3. Decided with the user on 2026-10-30 and 2026-11-07 ([D-0009](decisions/0009-visit-record-storage.md), [D-0011](decisions/0011-history-by-reference.md), requirements §3):
+- **Units:** numbers are stored with their unit. Temperature is in °C by default and can be switched to °F on the screen.
+- **Condition names:** conditions from the list show the list's current name.
+- **Ended vs deleted:** "Ended" stays on the record. "Delete" removes an entry for real, after a confirmation that warns it is gone for good. There is no undo.
+- **Past visits:** they show the history as it stood on their date, worked out from when each entry was added and ended. There are no copies.
+- **Discard visit:** an unfinished visit can be discarded (whoever may start a visit may do it). Its token goes back to "missed".
+- **Renaming rule:** renaming a list item is only for fixing the wording. The settings screen (slice 10) warns "used on N patients".
 
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - **How long a visit lasts (slice 4 or 5).** One visit could cover the patient's whole stay in the OPD that day, for example going for a test and coming back with the result. A "New visit" button would start a separate one. Also decide how a visit changes after test results come back: reopened the same day, or an addendum later.
 - **Passing a patient or a section to someone (slice 5).** A doctor or nurse sends a patient, or one section, to another staff member for attention, with a notification. This builds on the nurse task list.
 - **One device edits a section at a time (slice 7).** The screen shows who is editing which section. Someone else can ask for it, and it passes over when the editor agrees or stops typing. Until then, two devices editing different sections are merged (D-0009).
-- **A visit's history (slice 9).** Record who changed what at meaningful points (finish, reopen, amend) rather than on every autosave.
+- **A visit's history (slice 9).** Record who changed what at meaningful points (finish, reopen, amend) rather than on every autosave. A deletion is logged without the deleted content, so the entry is really gone (D-0011).
 
 ## Pre-release checklist
 
@@ -57,7 +51,7 @@ The main duties apply from about May 2027. A proposal to start them earlier had 
 - [ ] Encryption in transit and at rest; access control by role
 - [ ] An activity log kept for at least one year
 - [ ] A breach-response process: report within 72 hours
-- [ ] A way to handle requests to see, correct or erase a patient's data, including the copies kept by finished visits ([D-0009](decisions/0009-visit-record-storage.md))
+- [ ] A way to handle requests to see, correct or erase a patient's data
 - [ ] A published contact point for data questions
 - [ ] A written agreement between the clinic (data fiduciary) and whoever hosts OPDly (data processor)
 - [ ] If an external extraction service gets real data: patient notice and the provider's data terms ([D-0004](decisions/0004-automatic-assistance-scope.md))

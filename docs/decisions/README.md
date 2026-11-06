@@ -14,5 +14,6 @@ An accepted decision is never rewritten. A newer decision supersedes it, and the
 | [D-0006](0006-tech-stack.md) | Tech stack | 2026-10-23 | accepted (local development superseded by D-0007) |
 | [D-0007](0007-local-dev-environment.md) | A contained local development environment | 2026-10-23 | accepted |
 | [D-0008](0008-clinic-permissions.md) | The clinic chooses who may do some actions | 2026-10-24 | accepted (partly superseded by D-0010) |
-| [D-0009](0009-visit-record-storage.md) | How the visit record is stored and saved | 2026-10-25 | accepted |
+| [D-0009](0009-visit-record-storage.md) | How the visit record is stored and saved | 2026-10-25 | accepted (partly superseded by D-0011) |
 | [D-0010](0010-more-clinic-permissions.md) | More actions follow clinic permissions, and the doctor changes them in the app | 2026-10-27 | accepted |
+| [D-0011](0011-history-by-reference.md) | Past visits read the patient's history by date, and unfinished visits can be discarded | 2026-11-07 | accepted |

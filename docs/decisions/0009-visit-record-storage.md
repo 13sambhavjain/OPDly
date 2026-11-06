@@ -1,7 +1,7 @@
 # D-0009: How the visit record is stored and saved
 
 - **Date:** 2026-10-25, revised 2026-10-27 (merging changes from another device) and 2026-10-30 (the user's review)
-- **Status:** accepted on 2026-10-30, after the user's review. Parts marked *to build* are decided but not built yet; they are the slice 2 follow-up in the [roadmap](../roadmap.md).
+- **Status:** accepted on 2026-10-30, after the user's review. Superseded in part by [D-0011](0011-history-by-reference.md): finished visits don't keep copies of the history. Parts marked *to build* are decided but not built yet; they are the slice 2 follow-up in the [roadmap](../roadmap.md).
 
 ## In short
 - OPDly is built for one clinic. Every rule is still read through the clinic, so making a fixed rule into a clinic setting later is a small change.

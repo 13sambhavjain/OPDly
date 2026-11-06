@@ -53,9 +53,10 @@ This document is the source of truth for what version 1 does. The reasons behind
 - **Special conditions** are picked from the clinic's list, or typed if they aren't on it. For example, pregnancy records the last-period date and shows weeks and due date. A condition can have fields of its own, such as what a drug allergy is to.
 - **Family history:** conditions such as diabetes or hypertension in a parent, sibling or child, recorded with the relation.
 - Special conditions and family history belong to the patient's record, so they carry over to every visit.
-  - A condition that is over is marked ended and stays on the record as past. An entry made by mistake is deleted.
-  - A condition from the list shows the list's current name, so renaming a list item renames it on every record.
-  - Each finished visit keeps a copy of the patient's conditions, family history and patient fields as they were then. Only an administrator can change those copies.
+  - A condition that is over is marked ended and stays on the record as past.
+  - An entry made by mistake is deleted. Deleting asks for confirmation, warns that the entry is gone for good, and can't be undone.
+  - A condition from the list shows the list's current name, so renaming a list item renames it on every record. Renaming is only for fixing the wording; a new meaning needs a new list item.
+  - A past visit shows the history as it stood on its date: conditions added by then and not yet ended, and family history added by then ([D-0011](decisions/0011-history-by-reference.md)).
 - **Clinic-defined fields** are either recorded at each visit (for example weight and BP) or kept on the patient's record (for example blood group). A clinic can make a field required before the visit is finished.
 - A number can be recorded in one of its field's units, and is stored with that unit. Temperature is in °C by default, and can be switched to °F on the screen.
 - For returning patients, **past records load automatically**.
@@ -66,6 +67,7 @@ This document is the source of truth for what version 1 does. The reasons behind
   - precautions
   - procedures
   - tests
+- A visit that isn't finished can be discarded when the patient leaves before the checkup. Its token goes back to "missed". Finished visits can't be deleted.
 - While a visit is in progress, everything in it can be changed. The visit is saved as people type. If a doctor and a nurse change different sections at the same time, both changes are kept. If they change the same section, the screen says so and asks to reload, instead of overwriting either copy. See [D-0009](decisions/0009-visit-record-storage.md).
 - Who may write in a visit and in the patient's history is a clinic permission (see Roles). Everyone on staff can read them.
 - **Prescription sets:** the doctor's own sets, starting from a ready-made list the doctor can edit. Sets are suggested by symptom tags the doctor assigns. There is also "repeat last prescription".
