@@ -70,7 +70,9 @@ This document is the source of truth for what version 1 does. The reasons behind
 - A visit that isn't finished can be discarded when the patient leaves before the checkup. Its token goes back to "missed". Finished visits can't be deleted.
 - While a visit is in progress, everything in it can be changed. The visit is saved as people type. If a doctor and a nurse change different sections at the same time, both changes are kept. If they change the same section, the screen says so and asks to reload, instead of overwriting either copy. See [D-0009](decisions/0009-visit-record-storage.md).
 - Who may write in a visit and in the patient's history is a clinic permission (see Roles). Everyone on staff can read them.
-- **Prescription sets:** the doctor's own sets, starting from a ready-made list the doctor can edit. Sets are suggested by symptom tags the doctor assigns. There is also "repeat last prescription".
+- **Prescription sets:** the doctor's own sets, starting from a ready-made list the doctor can edit. Sets are suggested by symptom tags the doctor assigns. There is also "repeat last prescription". See [D-0013](decisions/0013-prescription-sets-and-tests.md).
+  - Using a set adds the medicines, precautions, procedures and tests the visit doesn't have yet. A medicine without a dose in the set gets one as if picked (§4).
+  - A doctor makes sets on the Sets screen, or saves a visit's prescription as a set.
 
 ## 4. Medicines and dose rules
 
@@ -85,8 +87,9 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 ## 5. Tests
 
-- Tests are added from the clinic's test list, and their prices feed into the bill.
+- Tests are added from the clinic's test list, and their prices feed into the bill. A test's instructions for the patient (such as fasting) go into its note.
 - In version 1, results are attached as scans or typed in by the doctor. A lab module comes later (see [roadmap](roadmap.md)).
+  - A typed result belongs to its test and can be added at any time, also after the visit is finished, for example when the patient brings the report to a later visit.
 
 ## 6. Hand-off
 

@@ -1,3 +1,6 @@
+from uuid import UUID
+
+from django.db.models import Prefetch
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -17,22 +20,35 @@ from queues import services as queue_services
 from queues.models import Token
 
 from . import services
-from .models import Visit
-from .schemas import DoseSuggestionsIn, PastVisitOut, StartVisitIn, VisitIn, VisitOut
+from .models import Order, TestResult, Visit
+from .schemas import (
+    DoseSuggestionsIn,
+    PastVisitOut,
+    StartVisitIn,
+    TestResultIn,
+    VisitIn,
+    VisitOut,
+)
 
 router = Router(tags=["visits"], auth=nurse_auth)
 
 PAST_VISITS = 20
 
 
+# A visit's orders, with any test results.
+ORDERS = Prefetch("orders", queryset=Order.objects.select_related("result__recorded_by"))
+
+
 def _past_visit_out(past: Visit, history: PatientHistory) -> PastVisitOut:
     conditions, family_history = history.on(history.clinic.local_date(past.started_at))
+    orders = list(past.orders.all())
     return PastVisitOut(
         id=past.pk,
         started_at=past.started_at,
         status=past.status,
         doctor_name=past.doctor.display_name if past.doctor else "",
-        content=services.content_out(past, list(past.orders.all())),
+        content=services.content_out(past, orders),
+        test_results=services.results_out(orders),
         conditions=conditions,
         family_history=family_history,
     )
@@ -44,10 +60,11 @@ def visit_out(visit: Visit, user: User) -> VisitOut:
         Visit.objects.filter(clinic_id=visit.clinic_id, patient=visit.patient)
         .exclude(pk=visit.pk)
         .select_related("doctor")
-        .prefetch_related("orders")
+        .prefetch_related(ORDERS)
         .order_by("-started_at")[:PAST_VISITS]
     )
     history = PatientHistory(visit.patient, clinic)
+    orders = list(visit.orders.select_related("result__recorded_by"))
     return VisitOut(
         id=visit.pk,
         status=visit.status,
@@ -57,7 +74,8 @@ def visit_out(visit: Visit, user: User) -> VisitOut:
         allowed=allowed_out(user),
         token_number=visit.token.number if visit.token else None,
         patient=patient_record_out(visit.patient, clinic),
-        content=services.content_out(visit),
+        content=services.content_out(visit, orders),
+        test_results=services.results_out(orders),
         past_visits=[_past_visit_out(v, history) for v in past],
     )
 
@@ -179,6 +197,27 @@ def discard_visit(request: HttpRequest, visit_id: int):
         token.status = Token.Status.MISSED
         token.save(update_fields=["status", "updated_at"])
     return Status(204, None)
+
+
+@router.put("/{visit_id}/tests/{uid}/result", response=VisitOut)
+def set_test_result(request: HttpRequest, visit_id: int, uid: UUID, data: TestResultIn):
+    """Type in a test's result, or clear it. Also after the visit is finished (D-0013)."""
+    user = request.auth
+    if not can(user, "write_visit"):
+        raise HttpError(403, "You don't have permission to write in a visit.")
+    visit = _visit(request, visit_id)
+    order = Order.objects.filter(visit=visit, uid=uid, kind=Order.Kind.TEST).first()
+    if order is None:
+        raise HttpError(404, "This test isn't saved in the visit yet.")
+    text = data.text.strip()
+    if text:
+        TestResult.objects.update_or_create(
+            order=order,
+            defaults={"clinic_id": visit.clinic_id, "text": text, "recorded_by": user},
+        )
+    else:
+        TestResult.objects.filter(order=order).delete()
+    return visit_out(visit, user)
 
 
 @router.post("/{visit_id}/finish", response=VisitOut, auth=doctor_auth)

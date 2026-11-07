@@ -35,6 +35,7 @@ export function StaffLayout({ bare = false }: { bare?: boolean }) {
           <nav className="ml-2 flex gap-1">
             <NavItem to="/queue">Queue</NavItem>
             <NavItem to="/medicines">Medicines</NavItem>
+            <NavItem to="/sets">Sets</NavItem>
             <NavItem to="/settings">Settings</NavItem>
           </nav>
           <div className="ml-auto flex items-center gap-2">

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { type Column, RowsSection } from '@/components/visit/RowsSection'
 import { type DoseSuggestion, useDoseSuggestions, useDrugs } from '@/lib/medicines'
+import { linkByName } from '@/lib/sets'
 import type { Medicine, Values } from '@/lib/visit'
 
 const FREQUENCIES = ['1-0-1', '1-0-0', '0-0-1', '1-1-1', '0-1-0', 'SOS']
@@ -49,7 +50,18 @@ export function MedicinesSection({
   const suggestions = useDoseSuggestions(visitId, rows, settled)
   // Rows just picked from the list, waiting for their first suggestion.
   const waiting = useRef(new Set<string>())
-  const byName = new Map((drugs.data ?? []).map((d) => [d.name.toLowerCase(), d]))
+  const ids = new Map((drugs.data ?? []).map((d) => [d.name.toLowerCase(), d.id]))
+
+  // Rows added from a prescription set or a past visit are filled in like a
+  // picked medicine, in the boxes they leave empty.
+  const known = useRef(new Set(rows.map((r) => r.uid)))
+  useEffect(() => {
+    for (const row of rows) {
+      if (known.current.has(row.uid)) continue
+      known.current.add(row.uid)
+      if (row.drug_id != null) waiting.current.add(row.uid)
+    }
+  }, [rows])
 
   // Fill in a picked row once the suggestion is for the fields as they are now.
   const ready = suggestions.current && JSON.stringify(settled) === JSON.stringify(extra)
@@ -74,18 +86,9 @@ export function MedicinesSection({
 
   /** Typing a name that is on the list picks that medicine; changing it again unpicks it. */
   function change(next: Medicine[]) {
-    const before = new Map(rows.map((r) => [r.uid, r]))
-    const picked: string[] = []
-    const updated = next.map((row) => {
-      if (before.get(row.uid)?.name === row.name) return row
-      const drug = byName.get(row.name.trim().toLowerCase())
-      if (drug && drug.id !== row.drug_id) {
-        picked.push(row.uid)
-        return { ...row, drug_id: drug.id }
-      }
-      return drug ? row : { ...row, drug_id: null }
-    })
-    for (const uid of picked) waiting.current.add(uid)
+    const { rows: updated, linked } = linkByName(next, rows, ids, 'drug_id')
+    for (const uid of updated.map((r) => r.uid)) known.current.add(uid)
+    for (const uid of linked) waiting.current.add(uid)
     onRows(updated)
   }
 

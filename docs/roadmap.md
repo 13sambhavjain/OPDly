@@ -19,16 +19,18 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 1. Foundation and queue | Project setup, data model, staff login, QR join (Hindi and English), walk-ins, match checking, queue actions, waiting-room screen, patient status page (§1, §2) | done |
 | 2. Visit screen | Header, special conditions, family history, past records, the six sections, clinic-defined fields (§3), and the patient's name on their own phone's status page (§1). Follow-up: units, list names, ended vs deleted, past visits by date, discarding a visit ([D-0009](decisions/0009-visit-record-storage.md), [D-0011](decisions/0011-history-by-reference.md)) | done |
 | 3. Medicines and dose rules | Drug list, rule format, filled-in doses, trying rules on sample patients, banned-combination warning (§4, [D-0012](decisions/0012-medicines-and-dose-rules.md), proposed) | done |
-| 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list (§3, §5). Also decide how long a visit lasts (below) | — |
+| 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list, typed test results (§3, §5, [D-0013](decisions/0013-prescription-sets-and-tests.md), proposed) | done |
 | 5. Billing and hand-off | Cost, lock, cash collected, nurse task list (§6, §7). Also passing a patient or a section to someone (below) | — |
 | 6. Prescription output | A4 PDF (§8) | — |
 | 7. Live updates | Server-sent events through Redis in place of polling (§1). Also asking for a section someone else is editing (below) | — |
 | 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
 | 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
-| 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001), including medicines, dose rules and sample patients (D-0012). Permissions are already on the Settings screen (D-0010) | — |
+| 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001), including medicines, dose rules and sample patients (D-0012) and the test list (D-0013). Permissions are already on the Settings screen (D-0010) | — |
+
+**Before the clinic trial: review D-0012** (dose rules, proposed; the user postponed the review on 2026-11-07). The open point: when no rule fits, the usual dose applies, so a gap between rules (weight 10–20 kg and 20–40 kg, nothing for a 7 kg baby) falls through to the usual dose. Options: warnings collect while doses decide, and a medicine with dose rules gets no dose when none fits (recommended); back to "no rule fits, no dose"; or keep it.
 
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
-- **How long a visit lasts (slice 4 or 5).** One visit could cover the patient's whole stay in the OPD that day, for example going for a test and coming back with the result. A "New visit" button would start a separate one. Also decide how a visit changes after test results come back: reopened the same day, or an addendum later.
+- **How long a visit lasts (slice 5).** One visit could cover the patient's whole stay in the OPD that day, for example going for a test and coming back with the result. A "New visit" button would start a separate one. Test results no longer depend on it: they are typed in on the test at any time (D-0013). Whether other late changes need reopening or an addendum is still open.
 - **Passing a patient or a section to someone (slice 5).** A doctor or nurse sends a patient, or one section, to another staff member for attention, with a notification. This builds on the nurse task list.
 - **One device edits a section at a time (slice 7).** The screen shows who is editing which section. Someone else can ask for it, and it passes over when the editor agrees or stops typing. Until then, two devices editing different sections are merged (D-0009).
 - **A visit's history (slice 9).** Record who changed what at meaningful points (finish, reopen, amend) rather than on every autosave. A deletion is logged without the deleted content, so the entry is really gone (D-0011).

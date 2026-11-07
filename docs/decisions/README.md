@@ -18,3 +18,4 @@ An accepted decision is never rewritten. A newer decision supersedes it, and the
 | [D-0010](0010-more-clinic-permissions.md) | More actions follow clinic permissions, and the doctor changes them in the app | 2026-10-27 | accepted |
 | [D-0011](0011-history-by-reference.md) | Past visits read the patient's history by date, and unfinished visits can be discarded | 2026-11-07 | accepted |
 | [D-0012](0012-medicines-and-dose-rules.md) | The medicine list and how dose rules work | 2026-11-07 | proposed |
+| [D-0013](0013-prescription-sets-and-tests.md) | Prescription sets, the test list and test results | 2026-11-07 | proposed |

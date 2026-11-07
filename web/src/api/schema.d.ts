@@ -533,6 +533,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/visits/{visit_id}/tests/{uid}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Test Result
+         * @description Type in a test's result, or clear it. Also after the visit is finished (D-0013).
+         */
+        put: operations["visits_api_set_test_result"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/visits/{visit_id}/finish": {
         parameters: {
             query?: never;
@@ -627,6 +647,71 @@ export interface paths {
         put: operations["medicines_api_set_rule_status"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogue/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tests
+         * @description The clinic's tests. Visits offer the active ones. Kept in the admin panel for now.
+         */
+        get: operations["catalogue_api_list_tests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sets
+         * @description The clinic's prescription sets. Everyone on staff can apply them.
+         */
+        get: operations["prescriptions_api_list_sets"];
+        put?: never;
+        /**
+         * Create Set
+         * @description A doctor saves a set, made on the sets screen or from a visit.
+         */
+        post: operations["prescriptions_api_create_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sets/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Set */
+        put: operations["prescriptions_api_update_set"];
+        post?: never;
+        /**
+         * Delete Set
+         * @description Visits that used the set keep their rows: applying a set copies them.
+         */
+        delete: operations["prescriptions_api_delete_set"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1322,11 +1407,6 @@ export interface components {
         };
         /** MedicineItem */
         MedicineItem: {
-            /**
-             * Uid
-             * Format: uuid
-             */
-            uid: string;
             /** Name */
             name: string;
             /**
@@ -1356,17 +1436,14 @@ export interface components {
              * @default
              */
             duration: string;
-        };
-        /**
-         * OrderItem
-         * @description A precaution, procedure or test.
-         */
-        OrderItem: {
             /**
              * Uid
              * Format: uuid
              */
             uid: string;
+        };
+        /** OrderItem */
+        OrderItem: {
             /** Name */
             name: string;
             /**
@@ -1374,6 +1451,11 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
         };
         /** PastVisitOut */
         PastVisitOut: {
@@ -1389,6 +1471,8 @@ export interface components {
             /** Doctor Name */
             doctor_name: string;
             content: components["schemas"]["VisitContent"];
+            /** Test Results */
+            test_results: components["schemas"]["TestResultOut"][];
             /** Conditions */
             conditions: components["schemas"]["ConditionOut"][];
             /** Family History */
@@ -1408,6 +1492,40 @@ export interface components {
              * @default
              */
             duration: string;
+        };
+        /** TestItem */
+        TestItem: {
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Lab Test Id */
+            lab_test_id?: number | null;
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+        };
+        /** TestResultOut */
+        TestResultOut: {
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /** Text */
+            text: string;
+            /** Recorded By */
+            recorded_by: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
         };
         /**
          * VisitContent
@@ -1452,7 +1570,7 @@ export interface components {
              */
             procedures_note: string;
             /** Tests */
-            tests?: components["schemas"]["OrderItem"][];
+            tests?: components["schemas"]["TestItem"][];
             /**
              * Tests Note
              * @default
@@ -1479,6 +1597,8 @@ export interface components {
             token_number: number | null;
             patient: components["schemas"]["PatientRecordOut"];
             content: components["schemas"]["VisitContent"];
+            /** Test Results */
+            test_results: components["schemas"]["TestResultOut"][];
             /** Past Visits */
             past_visits: components["schemas"]["PastVisitOut"][];
         };
@@ -1527,7 +1647,7 @@ export interface components {
              */
             procedures_note: string;
             /** Tests */
-            tests?: components["schemas"]["OrderItem"][];
+            tests?: components["schemas"]["TestItem"][];
             /**
              * Tests Note
              * @default
@@ -1575,6 +1695,14 @@ export interface components {
             extra?: {
                 [key: string]: components["schemas"]["FieldValue"];
             };
+        };
+        /** TestResultIn */
+        TestResultIn: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /** DrugOut */
         DrugOut: {
@@ -1761,6 +1889,115 @@ export interface components {
          * @enum {string}
          */
         Status: "draft" | "live";
+        /** LabTestOut */
+        LabTestOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Instructions */
+            instructions: string;
+            /** Price */
+            price: string | null;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /** MedicineRow */
+        MedicineRow: {
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Drug Id */
+            drug_id?: number | null;
+            /**
+             * Dose
+             * @default
+             */
+            dose: string;
+            /**
+             * Frequency
+             * @default
+             */
+            frequency: string;
+            /**
+             * Timing
+             * @default
+             */
+            timing: string;
+            /**
+             * Duration
+             * @default
+             */
+            duration: string;
+        };
+        /**
+         * OrderRow
+         * @description A precaution or procedure, as a prescription set keeps it.
+         */
+        OrderRow: {
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** SetOut */
+        SetOut: {
+            /** Name */
+            name: string;
+            /** Tags */
+            tags?: string[];
+            /** Medicines */
+            medicines?: components["schemas"]["MedicineRow"][];
+            /** Precautions */
+            precautions?: components["schemas"]["OrderRow"][];
+            /** Procedures */
+            procedures?: components["schemas"]["OrderRow"][];
+            /** Tests */
+            tests?: components["schemas"]["TestRow"][];
+            /** Id */
+            id: number;
+            /** Created By */
+            created_by: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TestRow */
+        TestRow: {
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Lab Test Id */
+            lab_test_id?: number | null;
+        };
+        /** SetIn */
+        SetIn: {
+            /** Name */
+            name: string;
+            /** Tags */
+            tags?: string[];
+            /** Medicines */
+            medicines?: components["schemas"]["MedicineRow"][];
+            /** Precautions */
+            precautions?: components["schemas"]["OrderRow"][];
+            /** Procedures */
+            procedures?: components["schemas"]["OrderRow"][];
+            /** Tests */
+            tests?: components["schemas"]["TestRow"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -2517,6 +2754,33 @@ export interface operations {
             };
         };
     };
+    visits_api_set_test_result: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestResultIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+        };
+    };
     visits_api_finish_visit: {
         parameters: {
             query?: never;
@@ -2632,6 +2896,118 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RuleOut"];
                 };
+            };
+        };
+    };
+    catalogue_api_list_tests: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTestOut"][];
+                };
+            };
+        };
+    };
+    prescriptions_api_list_sets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetOut"][];
+                };
+            };
+        };
+    };
+    prescriptions_api_create_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetOut"];
+                };
+            };
+        };
+    };
+    prescriptions_api_update_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetOut"];
+                };
+            };
+        };
+    };
+    prescriptions_api_delete_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -12,11 +12,14 @@ import { ConditionsCard } from '@/components/visit/ConditionsCard'
 import { FamilyHistoryCard } from '@/components/visit/FamilyHistoryCard'
 import { FieldInput } from '@/components/visit/FieldInput'
 import { MedicinesSection } from '@/components/visit/MedicinesSection'
+import { PrescriptionSetsCard } from '@/components/visit/PrescriptionSetsCard'
 import { PatientFieldsCard } from '@/components/visit/PatientFieldsCard'
 import { type Column, RowsSection } from '@/components/visit/RowsSection'
+import { TestsSection } from '@/components/visit/TestsSection'
 import { VisitSummary } from '@/components/visit/VisitSummary'
 import { atLeast, useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
+import { addRows } from '@/lib/sets'
 import {
   type Condition,
   conditionDetails,
@@ -89,7 +92,12 @@ export function VisitPage() {
                 )}
               </CardHeader>
               <CardContent>
-                <VisitSummary content={visit.data.content} visitFields={form.data.visit_fields} />
+                <VisitSummary
+                  content={visit.data.content}
+                  visitFields={form.data.visit_fields}
+                  results={visit.data.test_results}
+                  resultsFor={allowed.write_visit ? visit.data.id : undefined}
+                />
               </CardContent>
             </Card>
           )}
@@ -318,6 +326,17 @@ function VisitEditor({
         </CardContent>
       </Card>
 
+      <PrescriptionSetsCard
+        visit={visit}
+        draft={draft}
+        canSaveSet={canFinish}
+        onAdd={(rows, label) => {
+          const { added } = addRows(draft, rows)
+          if (added === 0) return toast.info(`Everything from ${label} is already here`)
+          setDraft((d) => addRows(d, rows).content)
+          toast.success(`Added ${added} ${added === 1 ? 'row' : 'rows'} from ${label}`)
+        }}
+      />
       <MedicinesSection
         visitId={visit.id}
         rows={draft.medicines}
@@ -348,14 +367,11 @@ function VisitEditor({
         onRows={set('procedures')}
         onNote={set('procedures_note')}
       />
-      <RowsSection
-        id="tests"
-        title="Tests"
+      <TestsSection
+        visit={visit}
         rows={draft.tests}
-        columns={orderColumns('Test')}
-        blank={{ name: '', note: '' }}
-        addLabel="Add test"
         note={draft.tests_note}
+        canWriteResults
         onRows={set('tests')}
         onNote={set('tests_note')}
       />
@@ -516,7 +532,13 @@ function PastVisits({ visit, form }: { visit: Visit; form: VisitForm }) {
                   familyHistory={past.family_history}
                   form={form}
                 />
-                <VisitSummary content={past.content} visitFields={form.visit_fields} />
+                <VisitSummary
+                  content={past.content}
+                  visitFields={form.visit_fields}
+                  results={past.test_results}
+                  // The patient often brings an earlier test's report to a later visit.
+                  resultsFor={visit.allowed.write_visit ? past.id : undefined}
+                />
               </div>
             </details>
           )

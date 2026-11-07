@@ -39,6 +39,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A Medicines screen shows each medicine's rules in words and tries them, drafts included, on sample patients or one the doctor describes. Only a doctor makes a rule live; a changed rule goes back to draft.
   - Picking a medicine in a visit fills in its dose, with how it was worked out, and the rest of its instructions. A different suggestion later is offered with a button, never applied by itself.
   - A loud, never-blocking warning for medicines with the ingredients of a banned fixed-dose combination, which a clinic can turn off. The list itself is empty until a maintained source is chosen.
+- Prototype slice 4: prescription sets and tests (D-0013, proposed).
+  - Prescription sets of medicines, precautions, procedures and tests, tagged with symptoms. A visit suggests the sets matching its symptoms; using one adds the rows the visit doesn't have yet, and a medicine without a dose gets one from its rules.
+  - "Repeat last prescription" adds the rows of the patient's newest past visit that has any.
+  - A Sets screen where a doctor makes, changes and deletes sets, and "Save as a set" in a visit (leaving out doses worked out for that patient unless asked).
+  - The clinic's test list, with instructions and prices, kept in the admin panel for now. Picking a test copies its instructions into its note.
+  - Test results typed in on the test, also after the visit is finished and from a later visit's past visits.
+  - Optional starter lists of tests and sets, loaded with the medicines by `load_starter_lists`.
 
 ### Changed
 - Deleting a special condition or a family history entry now deletes it for good, after a confirmation, and from past visits too (D-0011). A condition that is over is marked ended instead. Entries that were marked removed before are deleted.

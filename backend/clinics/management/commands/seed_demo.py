@@ -17,14 +17,18 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Role, User
+from catalogue.models import LabTest
+from catalogue.starter import load_starter_tests
 from clinics.models import Clinic, Department, Facility, Location
 from medicines.models import DoseRule, Drug
 from medicines.starter import load_starter_drugs
 from patients.models import FamilyHistory, Patient, PatientCondition, PatientIdCounter, Relation
 from patients.services import next_clinic_patient_id
+from prescriptions.models import PrescriptionSet
+from prescriptions.starter import load_starter_sets
 from queues import services as queue_services
 from queues.models import Queue, QueueDay, Token
-from visits.models import Order, Visit
+from visits.models import Order, TestResult, Visit
 
 DEMO_SLUG = "demo"
 # Shared by every demo login. Development only.
@@ -136,6 +140,7 @@ class Command(BaseCommand):
         pregnant = self._pregnant_patient(clinic, doctor)
         self._queue_today(queue, patients, pregnant)
         self._medicines(clinic, doctor)
+        self._tests_and_sets(clinic, doctor, pregnant)
 
         self.stdout.write(self.style.SUCCESS("Demo clinic ready."))
         self.stdout.write(
@@ -146,8 +151,10 @@ class Command(BaseCommand):
 
     def _delete(self, clinic: Clinic):
         Visit.objects.filter(clinic=clinic).delete()
+        PrescriptionSet.objects.filter(clinic=clinic).delete()
         DoseRule.objects.filter(clinic=clinic).delete()
         Drug.objects.filter(clinic=clinic).delete()
+        LabTest.objects.filter(clinic=clinic).delete()
         PatientCondition.objects.filter(clinic=clinic).delete()
         FamilyHistory.objects.filter(clinic=clinic).delete()
         Token.objects.filter(clinic=clinic).delete()
@@ -353,6 +360,22 @@ class Command(BaseCommand):
                 note=example,
                 updated_by=doctor,
                 **outcome,
+            )
+
+    def _tests_and_sets(self, clinic, doctor, pregnant: Patient):
+        """The starter tests (with made-up prices on a few) and sets, and one typed result."""
+        load_starter_tests(clinic)
+        prices = {"CBC": 250, "Blood sugar (fasting)": 80, "Lipid profile": 500, "Chest X-ray": 400}
+        for name, price in prices.items():
+            LabTest.objects.filter(clinic=clinic, name=name).update(price=Decimal(price))
+        load_starter_sets(clinic, created_by=doctor)
+        # The pregnant patient came back with her blood count.
+        cbc = Order.objects.filter(
+            visit__patient=pregnant, kind=Order.Kind.TEST, name="CBC"
+        ).first()
+        if cbc:
+            TestResult.objects.create(
+                clinic=clinic, order=cbc, text="Hb 11.2 g/dL. Otherwise normal.", recorded_by=doctor
             )
 
     def _queue_today(self, queue: Queue, patients: list[Patient], pregnant: Patient):

@@ -73,6 +73,10 @@ class Order(ClinicScoped):
     drug = models.ForeignKey(
         "medicines.Drug", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # Tests only: the test on the clinic's list it was picked from, or empty.
+    lab_test = models.ForeignKey(
+        "catalogue.LabTest", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     # Medicines only. Filled in from the medicine's rules and defaults, and editable.
     dose = models.CharField(max_length=100, blank=True)
     frequency = models.CharField(max_length=100, blank=True)
@@ -88,3 +92,22 @@ class Order(ClinicScoped):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.name}"
+
+
+class TestResult(ClinicScoped):
+    """A test's result, typed in (requirements §5). Scanned reports come with slice 8.
+
+    It is kept apart from what the visit's autosave sends, so it can be added
+    after the visit is finished, when the patient comes back with the report.
+    Removing the test from the visit removes its result.
+    """
+
+    order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="result")
+    text = models.TextField()
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    recorded_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.order}: {self.text[:40]}"

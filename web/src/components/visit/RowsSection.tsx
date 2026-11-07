@@ -24,12 +24,13 @@ type Props<Row extends BaseRow> = {
   title: string
   rows: Row[]
   columns: Column<Row>[]
-  note: string
+  /** The section's own note. Left out with onNote, there is none (as in a prescription set). */
+  note?: string
   /** A blank row, minus its uid. */
   blank: Omit<Row, 'uid'>
   addLabel: string
   onRows: (rows: Row[]) => void
-  onNote: (note: string) => void
+  onNote?: (note: string) => void
   /** Shown under a row, e.g. the medicine's suggested dose. */
   below?: (row: Row) => ReactNode
 }
@@ -127,13 +128,15 @@ export function RowsSection<Row extends BaseRow>({
             <Plus /> {addLabel}
           </Button>
         </div>
-        <Textarea
-          aria-label={`${title} note`}
-          rows={2}
-          placeholder="Note"
-          value={note}
-          onChange={(e) => onNote(e.target.value)}
-        />
+        {onNote && (
+          <Textarea
+            aria-label={`${title} note`}
+            rows={2}
+            placeholder="Note"
+            value={note}
+            onChange={(e) => onNote(e.target.value)}
+          />
+        )}
       </CardContent>
     </Card>
   )

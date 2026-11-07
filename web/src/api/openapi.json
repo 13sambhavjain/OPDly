@@ -1304,6 +1304,64 @@
         ]
       }
     },
+    "/api/visits/{visit_id}/tests/{uid}/result": {
+      "put": {
+        "operationId": "visits_api_set_test_result",
+        "summary": "Set Test Result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "format": "uuid",
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Type in a test's result, or clear it. Also after the visit is finished (D-0013).",
+        "tags": [
+          "visits"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestResultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/visits/{visit_id}/finish": {
       "post": {
         "operationId": "visits_api_finish_visit",
@@ -1515,6 +1573,193 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/catalogue/tests": {
+      "get": {
+        "operationId": "catalogue_api_list_tests",
+        "summary": "List Tests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabTestOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's tests. Visits offer the active ones. Kept in the admin panel for now.",
+        "tags": [
+          "catalogue"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/sets": {
+      "get": {
+        "operationId": "prescriptions_api_list_sets",
+        "summary": "List Sets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's prescription sets. Everyone on staff can apply them.",
+        "tags": [
+          "prescription sets"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "prescriptions_api_create_set",
+        "summary": "Create Set",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A doctor saves a set, made on the sets screen or from a visit.",
+        "tags": [
+          "prescription sets"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/sets/{set_id}": {
+      "put": {
+        "operationId": "prescriptions_api_update_set",
+        "summary": "Update Set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "schema": {
+              "title": "Set Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "prescription sets"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "prescriptions_api_delete_set",
+        "summary": "Delete Set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "schema": {
+              "title": "Set Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Visits that used the set keep their rows: applying a set copies them.",
+        "tags": [
+          "prescription sets"
+        ],
         "security": [
           {
             "RoleAuth": []
@@ -3124,11 +3369,6 @@
       },
       "MedicineItem": {
         "properties": {
-          "uid": {
-            "format": "uuid",
-            "title": "Uid",
-            "type": "string"
-          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -3175,23 +3415,22 @@
             "maxLength": 100,
             "title": "Duration",
             "type": "string"
+          },
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
           }
         },
         "required": [
-          "uid",
-          "name"
+          "name",
+          "uid"
         ],
         "title": "MedicineItem",
         "type": "object"
       },
       "OrderItem": {
-        "description": "A precaution, procedure or test.",
         "properties": {
-          "uid": {
-            "format": "uuid",
-            "title": "Uid",
-            "type": "string"
-          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -3203,11 +3442,16 @@
             "maxLength": 300,
             "title": "Note",
             "type": "string"
+          },
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
           }
         },
         "required": [
-          "uid",
-          "name"
+          "name",
+          "uid"
         ],
         "title": "OrderItem",
         "type": "object"
@@ -3234,6 +3478,13 @@
           "content": {
             "$ref": "#/components/schemas/VisitContent"
           },
+          "test_results": {
+            "items": {
+              "$ref": "#/components/schemas/TestResultOut"
+            },
+            "title": "Test Results",
+            "type": "array"
+          },
           "conditions": {
             "items": {
               "$ref": "#/components/schemas/ConditionOut"
@@ -3255,6 +3506,7 @@
           "status",
           "doctor_name",
           "content",
+          "test_results",
           "conditions",
           "family_history"
         ],
@@ -3286,6 +3538,74 @@
           "name"
         ],
         "title": "SymptomItem",
+        "type": "object"
+      },
+      "TestItem": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "lab_test_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab Test Id"
+          },
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "uid"
+        ],
+        "title": "TestItem",
+        "type": "object"
+      },
+      "TestResultOut": {
+        "properties": {
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "recorded_by": {
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "text",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "TestResultOut",
         "type": "object"
       },
       "VisitContent": {
@@ -3362,7 +3682,7 @@
           },
           "tests": {
             "items": {
-              "$ref": "#/components/schemas/OrderItem"
+              "$ref": "#/components/schemas/TestItem"
             },
             "maxItems": 50,
             "title": "Tests",
@@ -3429,6 +3749,13 @@
           "content": {
             "$ref": "#/components/schemas/VisitContent"
           },
+          "test_results": {
+            "items": {
+              "$ref": "#/components/schemas/TestResultOut"
+            },
+            "title": "Test Results",
+            "type": "array"
+          },
           "past_visits": {
             "items": {
               "$ref": "#/components/schemas/PastVisitOut"
@@ -3447,6 +3774,7 @@
           "token_number",
           "patient",
           "content",
+          "test_results",
           "past_visits"
         ],
         "title": "VisitOut",
@@ -3538,7 +3866,7 @@
           },
           "tests": {
             "items": {
-              "$ref": "#/components/schemas/OrderItem"
+              "$ref": "#/components/schemas/TestItem"
             },
             "maxItems": 50,
             "title": "Tests",
@@ -3678,6 +4006,18 @@
           "drug_ids"
         ],
         "title": "DoseSuggestionsIn",
+        "type": "object"
+      },
+      "TestResultIn": {
+        "properties": {
+          "text": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "TestResultIn",
         "type": "object"
       },
       "DrugOut": {
@@ -4175,6 +4515,282 @@
         ],
         "title": "Status",
         "type": "string"
+      },
+      "LabTestOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "instructions",
+          "price",
+          "is_active"
+        ],
+        "title": "LabTestOut",
+        "type": "object"
+      },
+      "MedicineRow": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "drug_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drug Id"
+          },
+          "dose": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Dose",
+            "type": "string"
+          },
+          "frequency": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "timing": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Timing",
+            "type": "string"
+          },
+          "duration": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Duration",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "MedicineRow",
+        "type": "object"
+      },
+      "OrderRow": {
+        "description": "A precaution or procedure, as a prescription set keeps it.",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "OrderRow",
+        "type": "object"
+      },
+      "SetOut": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Tags",
+            "type": "array"
+          },
+          "medicines": {
+            "items": {
+              "$ref": "#/components/schemas/MedicineRow"
+            },
+            "maxItems": 50,
+            "title": "Medicines",
+            "type": "array"
+          },
+          "precautions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRow"
+            },
+            "maxItems": 50,
+            "title": "Precautions",
+            "type": "array"
+          },
+          "procedures": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRow"
+            },
+            "maxItems": 50,
+            "title": "Procedures",
+            "type": "array"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/TestRow"
+            },
+            "maxItems": 50,
+            "title": "Tests",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "created_by",
+          "updated_at"
+        ],
+        "title": "SetOut",
+        "type": "object"
+      },
+      "TestRow": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "lab_test_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab Test Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TestRow",
+        "type": "object"
+      },
+      "SetIn": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Tags",
+            "type": "array"
+          },
+          "medicines": {
+            "items": {
+              "$ref": "#/components/schemas/MedicineRow"
+            },
+            "maxItems": 50,
+            "title": "Medicines",
+            "type": "array"
+          },
+          "precautions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRow"
+            },
+            "maxItems": 50,
+            "title": "Precautions",
+            "type": "array"
+          },
+          "procedures": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRow"
+            },
+            "maxItems": 50,
+            "title": "Procedures",
+            "type": "array"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/TestRow"
+            },
+            "maxItems": 50,
+            "title": "Tests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SetIn",
+        "type": "object"
       }
     },
     "securitySchemes": {

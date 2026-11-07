@@ -26,22 +26,39 @@ class SymptomItem(Schema):
     duration: Line = Field(default="", max_length=50)
 
 
-class OrderItem(Schema):
-    """A precaution, procedure or test."""
+class OrderRow(Schema):
+    """A precaution or procedure, as a prescription set keeps it."""
 
-    # Made by the web app when the row is added; it stays the same across saves.
-    uid: UUID
     name: Line = Field(min_length=1, max_length=200)
     note: Line = Field(default="", max_length=300)
 
 
-class MedicineItem(OrderItem):
+class MedicineRow(OrderRow):
     # The medicine on the clinic's list, or None for one typed by hand.
     drug_id: int | None = None
     dose: Line = Field(default="", max_length=100)
     frequency: Line = Field(default="", max_length=100)
     timing: Line = Field(default="", max_length=100)
     duration: Line = Field(default="", max_length=100)
+
+
+class TestRow(OrderRow):
+    # The test on the clinic's list, or None for one typed by hand.
+    lab_test_id: int | None = None
+
+
+# In a visit, each row also carries an ID made by the web app when the row is
+# added. It stays the same across saves (D-0009).
+class OrderItem(OrderRow):
+    uid: UUID
+
+
+class MedicineItem(MedicineRow):
+    uid: UUID
+
+
+class TestItem(TestRow):
+    uid: UUID
 
 
 class VisitContent(Schema):
@@ -58,7 +75,7 @@ class VisitContent(Schema):
     precautions_note: str = Field(default="", max_length=NOTE_MAX)
     procedures: list[OrderItem] = Field(default_factory=list, max_length=50)
     procedures_note: str = Field(default="", max_length=NOTE_MAX)
-    tests: list[OrderItem] = Field(default_factory=list, max_length=50)
+    tests: list[TestItem] = Field(default_factory=list, max_length=50)
     tests_note: str = Field(default="", max_length=NOTE_MAX)
 
 
@@ -77,12 +94,26 @@ class DoseSuggestionsIn(Schema):
     extra: dict[str, FieldValue] = Field(default_factory=dict)
 
 
+class TestResultOut(Schema):
+    # The test's row in the visit.
+    uid: UUID
+    text: str
+    recorded_by: str
+    recorded_at: datetime
+
+
+class TestResultIn(Schema):
+    # Empty removes the result.
+    text: str = Field(default="", max_length=2000)
+
+
 class PastVisitOut(Schema):
     id: int
     started_at: datetime
     status: str
     doctor_name: str
     content: VisitContent
+    test_results: list[TestResultOut]
     # The patient's history as it stood on the visit's date (D-0011).
     conditions: list[ConditionOut]
     family_history: list[FamilyHistoryOut]
@@ -99,4 +130,7 @@ class VisitOut(Schema):
     token_number: int | None
     patient: PatientRecordOut
     content: VisitContent
+    # Results typed in for the visit's tests. They are kept apart from the
+    # content, so they can be added after the visit is finished.
+    test_results: list[TestResultOut]
     past_visits: list[PastVisitOut]

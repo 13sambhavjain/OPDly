@@ -1,8 +1,17 @@
+from catalogue.models import LabTest
 from clinics.fields import FieldError, merge_values, missing_required
 from medicines.models import Drug
 
 from .models import Order, Visit
-from .schemas import MedicineItem, OrderItem, SymptomItem, VisitContent, VisitIn
+from .schemas import (
+    MedicineItem,
+    OrderItem,
+    SymptomItem,
+    TestItem,
+    TestResultOut,
+    VisitContent,
+    VisitIn,
+)
 
 # Each order section of the visit screen and the kind of order it holds.
 ORDER_SECTIONS = {
@@ -20,6 +29,33 @@ SECTION_NOTES = (
     "tests_note",
 )
 MEDICINE_FIELDS = ("dose", "frequency", "timing", "duration")
+
+
+def check_list_ids(clinic_id: int, medicines, tests):
+    """Medicines and tests picked from a list must be on this clinic's list. Raises FieldError."""
+    drug_ids = {m.drug_id for m in medicines if m.drug_id is not None}
+    if Drug.objects.filter(clinic_id=clinic_id, pk__in=drug_ids).count() != len(drug_ids):
+        raise FieldError("A medicine isn't on the clinic's list. Reload the page.")
+    test_ids = {t.lab_test_id for t in tests if t.lab_test_id is not None}
+    if LabTest.objects.filter(clinic_id=clinic_id, pk__in=test_ids).count() != len(test_ids):
+        raise FieldError("A test isn't on the clinic's list. Reload the page.")
+
+
+def results_out(orders: list[Order]) -> list[TestResultOut]:
+    """Results of the tests among these orders. Load them with select_related("result")."""
+    found = []
+    for order in orders:
+        result = getattr(order, "result", None) if order.kind == Order.Kind.TEST else None
+        if result is not None:
+            found.append(
+                TestResultOut(
+                    uid=order.uid,
+                    text=result.text,
+                    recorded_by=result.recorded_by.display_name,
+                    recorded_at=result.recorded_at,
+                )
+            )
+    return found
 
 
 class StaleVersion(Exception):
@@ -43,10 +79,14 @@ def content_out(visit: Visit, orders: list[Order] | None = None) -> VisitContent
             )
             for o in by_kind[Order.Kind.MEDICINE]
         ],
+        tests=[
+            TestItem(uid=o.uid, name=o.name, note=o.note, lab_test_id=o.lab_test_id)
+            for o in by_kind[Order.Kind.TEST]
+        ],
         **{
             section: [OrderItem(uid=o.uid, name=o.name, note=o.note) for o in by_kind[kind]]
             for section, kind in ORDER_SECTIONS.items()
-            if kind != Order.Kind.MEDICINE
+            if kind in (Order.Kind.PRECAUTION, Order.Kind.PROCEDURE)
         },
         **{note: getattr(visit, note) for note in SECTION_NOTES},
     )
@@ -67,6 +107,7 @@ def _save_orders(visit: Visit, data: VisitIn):
             for field in MEDICINE_FIELDS:
                 setattr(order, field, getattr(item, field, ""))
             order.drug_id = getattr(item, "drug_id", None)
+            order.lab_test_id = getattr(item, "lab_test_id", None)
             order.save()
     Order.objects.filter(pk__in=[o.pk for o in existing.values()]).delete()
 
@@ -83,9 +124,7 @@ def save_content(visit: Visit, data: VisitIn, clinic_settings) -> None:
     symptom_uids = [s.uid for s in data.symptoms]
     if len(uids) != len(set(uids)) or len(symptom_uids) != len(set(symptom_uids)):
         raise FieldError("Two rows have the same ID. Reload the page.")
-    drug_ids = {m.drug_id for m in data.medicines if m.drug_id is not None}
-    if Drug.objects.filter(clinic_id=visit.clinic_id, pk__in=drug_ids).count() != len(drug_ids):
-        raise FieldError("A medicine isn't on the clinic's list. Reload the page.")
+    check_list_ids(visit.clinic_id, data.medicines, data.tests)
     visit.extra = merge_values(clinic_settings.extra_fields.visit, visit.extra, data.extra)
     visit.symptoms = [s.model_dump(mode="json") for s in data.symptoms]
     for note in SECTION_NOTES:

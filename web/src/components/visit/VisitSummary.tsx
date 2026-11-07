@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Schemas } from '@/api/client'
+import { TestResultLine } from '@/components/visit/TestsSection'
+import type { TestResult } from '@/lib/sets'
 import {
   type FieldDef,
   fullContent,
@@ -42,9 +44,14 @@ function list(items: string[]) {
 export function VisitSummary({
   content: partial,
   visitFields,
+  results = [],
+  resultsFor,
 }: {
   content: Schemas['VisitContent']
   visitFields: FieldDef[]
+  results?: TestResult[]
+  /** The visit whose test results can be typed in here, when the user may write in it. */
+  resultsFor?: number
 }) {
   const content = fullContent(partial)
   const known = new Set(visitFields.map((f) => f.key))
@@ -90,7 +97,22 @@ export function VisitSummary({
       {list(named(content.procedures))}
     </Part>,
     <Part key="tests" title="Tests" note={content.tests_note}>
-      {list(named(content.tests))}
+      {content.tests.length > 0 && (
+        <ul className="grid gap-1 text-sm">
+          {content.tests.map((test) => (
+            <li key={test.uid} className="grid gap-0.5">
+              <span>{test.note ? `${test.name}. ${test.note}` : test.name}</span>
+              <TestResultLine
+                visitId={resultsFor ?? 0}
+                testName={test.name}
+                uid={test.uid}
+                result={results.find((r) => r.uid === test.uid)}
+                canWrite={resultsFor !== undefined}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </Part>,
   ]
 

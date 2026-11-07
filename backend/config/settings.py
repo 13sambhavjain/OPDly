@@ -35,6 +35,8 @@ INSTALLED_APPS = [
     "queues",
     "visits",
     "medicines",
+    "catalogue",
+    "prescriptions",
 ]
 
 MIDDLEWARE = [
