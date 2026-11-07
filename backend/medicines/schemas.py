@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 
 from ninja import Field, Schema
 
@@ -23,6 +24,8 @@ class DrugOut(Schema):
     timing: str
     duration: str
     precautions: str
+    # Empty when the clinic doesn't charge for it, or when the user may not see costs.
+    price: Decimal | None
     is_active: bool
     # Empty, or why the medicine may be a banned fixed-dose combination.
     banned_warning: str
@@ -30,7 +33,7 @@ class DrugOut(Schema):
     draft_rules: int
 
 
-def drug_out(drug: Drug, rules: list[DoseRule], banned=None) -> DrugOut:
+def drug_out(drug: Drug, rules: list[DoseRule], banned=None, show_price=False) -> DrugOut:
     return DrugOut(
         id=drug.pk,
         name=drug.name,
@@ -45,6 +48,7 @@ def drug_out(drug: Drug, rules: list[DoseRule], banned=None) -> DrugOut:
         timing=drug.timing,
         duration=drug.duration,
         precautions=drug.precautions,
+        price=drug.price if show_price else None,
         is_active=drug.is_active,
         banned_warning=banned_warning(banned),
         live_rules=sum(1 for r in rules if r.status == DoseRule.Status.LIVE),

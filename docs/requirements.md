@@ -68,6 +68,7 @@ This document is the source of truth for what version 1 does. The reasons behind
   - procedures
   - tests
 - A visit that isn't finished can be discarded when the patient leaves before the checkup. Its token goes back to "missed". Finished visits can't be deleted.
+- One visit covers the patient's stay in the OPD that day, for example going for a test and coming back with the result. A doctor can reopen a visit finished the same day; a new problem gets a new token and a new visit. See [D-0014](decisions/0014-billing-and-handoff.md).
 - While a visit is in progress, everything in it can be changed. The visit is saved as people type. If a doctor and a nurse change different sections at the same time, both changes are kept. If they change the same section, the screen says so and asks to reload, instead of overwriting either copy. See [D-0009](decisions/0009-visit-record-storage.md).
 - Who may write in a visit and in the patient's history is a clinic permission (see Roles). Everyone on staff can read them.
 - **Prescription sets:** the doctor's own sets, starting from a ready-made list the doctor can edit. Sets are suggested by symptom tags the doctor assigns. There is also "repeat last prescription". See [D-0013](decisions/0013-prescription-sets-and-tests.md).
@@ -93,15 +94,17 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 ## 6. Hand-off
 
-- When the visit is done, the doctor sends it either to the nurses or straight to the patient, choosing each time.
-- **Nurse task list:** medicines to give, procedures to do and precautions to explain, each marked done as it's completed.
+- When the visit is done, the doctor sends it either to the nurses or straight to the patient, choosing each time. It can go to every nurse or to one staff member, with a message.
+- **Nurse task list:** medicines to give, procedures to do and precautions to explain, each marked done as it's completed, by whoever did it, also after the visit is finished.
+- Anyone on staff can pass the patient, or one section of the visit, to someone else for attention, with a message. It shows on their task list until marked done. It doesn't change who may write in the visit. See [D-0014](decisions/0014-billing-and-handoff.md).
 
 ## 7. Billing
 
-- The cost is calculated automatically from medicines, procedures and tests.
+- The cost is calculated automatically from medicines, procedures and tests, using the prices on the clinic's lists, plus an optional consultation fee. Rows without a price are named under the bill. Prices are copied when the visit is finished, so changing a list later doesn't change old bills.
 - The doctor can change the total and **lock** it. Nurses can't edit a locked cost.
 - Whether nurses see the cost at all is a clinic setting.
-- The doctor marks the cash as collected before handing off to the nurses.
+- The doctor marks the cash as collected before handing off to the nurses. If the doctor didn't take it, whoever sees the cost marks it later. A total marked collected can't be changed until that is undone.
+- See [D-0014](decisions/0014-billing-and-handoff.md).
 
 ## 8. Prescription output
 
@@ -132,10 +135,11 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 | Term | Meaning |
 |---|---|
-| Visit | One patient's consultation on one day, from queue to hand-off |
+| Visit | One patient's stay in the OPD on one day, from queue to hand-off. A doctor can reopen it the same day |
 | Token | A patient's place in a day's queue |
 | Order | A medicine, procedure, test or precaution the doctor adds to a visit |
 | Dose rule | A rule on a medicine: conditions on the patient lead to a suggested dose, a warning, or both. A draft until a doctor makes it live |
-| Task | One thing a nurse must do for an order |
+| Task | One thing a nurse must do for an order: a medicine to give, a procedure to do or a precaution to explain |
+| Hand-off | A patient, or one section of a visit, passed to the nurses or one staff member, shown on their Tasks screen until done |
 | Clinic settings | Everything the clinic decides: fields, lists, rules and switches |
 | LMP | Last menstrual period date, used to calculate pregnancy weeks and due date |

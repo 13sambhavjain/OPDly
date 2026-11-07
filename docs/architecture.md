@@ -46,8 +46,8 @@ flowchart LR
    - The doctor picks the next patient. Past records and the patient's history load.
    - The visit saves as the doctor types, refusing a save from an out-of-date copy ([D-0009](decisions/0009-visit-record-storage.md)).
    - Orders are added, with doses filled in by the clinic's rules, worked out on the backend ([D-0012](decisions/0012-medicines-and-dose-rules.md)).
-   - The cost is calculated, and the doctor can lock it.
-   - The visit is handed off to the nurse task list or straight to the patient.
+   - The cost is calculated from the clinic's prices, and the doctor can change and lock it ([D-0014](decisions/0014-billing-and-handoff.md)).
+   - The visit is handed off to the nurse task list or straight to the patient. A doctor can reopen it the same day.
    - Each step is recorded in the activity log.
 3. **Scan import:**
    - The scan uploads to S3 through a signed link.

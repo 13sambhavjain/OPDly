@@ -18,10 +18,11 @@ import {
   setRows,
   useDeleteSet,
   useLabTests,
+  useProcedures,
   useSaveSet,
   useSets,
 } from '@/lib/sets'
-import { type Medicine, newUid, type Order, useVisitForm } from '@/lib/visit'
+import { type Medicine, newUid, useVisitForm } from '@/lib/visit'
 
 /** The clinic's prescription sets (requirements §3, D-0013). */
 export function SetsPage() {
@@ -122,6 +123,7 @@ function SetEditor({ existing }: { existing?: PrescriptionSet }) {
   const form = useVisitForm()
   const drugs = useDrugs()
   const tests = useLabTests()
+  const procedures = useProcedures()
   const save = useSaveSet()
   const remove = useDeleteSet()
   const [name, setName] = useState(existing?.name ?? '')
@@ -141,6 +143,7 @@ function SetEditor({ existing }: { existing?: PrescriptionSet }) {
 
   const drugIds = new Map((drugs.data ?? []).map((d) => [d.name.toLowerCase(), d.id]))
   const testIds = new Map((tests.data ?? []).map((t) => [t.name.toLowerCase(), t.id]))
+  const procedureIds = new Map((procedures.data ?? []).map((p) => [p.name.toLowerCase(), p.id]))
   const set =
     <K extends keyof Rows>(key: K) =>
     (value: Rows[K]) =>
@@ -173,10 +176,6 @@ function SetEditor({ existing }: { existing?: PrescriptionSet }) {
     { key: 'timing', label: 'When', className: 'w-32' },
     { key: 'duration', label: 'For how long', className: 'w-28' },
     { key: 'note', label: 'Note', className: 'w-full' },
-  ]
-  const orderColumns = (label: string): Column<Order>[] => [
-    { key: 'name', label },
-    { key: 'note', label: 'Note', className: 'w-full sm:w-56' },
   ]
 
   return (
@@ -262,10 +261,19 @@ function SetEditor({ existing }: { existing?: PrescriptionSet }) {
         id="set-procedures"
         title="Procedures"
         rows={rows.procedures}
-        columns={orderColumns('Procedure')}
+        columns={[
+          {
+            key: 'name',
+            label: 'Procedure',
+            suggestions: (procedures.data ?? []).map((p) => p.name),
+          },
+          { key: 'note', label: 'Note', className: 'w-full sm:w-56' },
+        ]}
         blank={{ name: '', note: '' }}
         addLabel="Add procedure"
-        onRows={set('procedures')}
+        onRows={(next) =>
+          set('procedures')(linkByName(next, rows.procedures, procedureIds, 'procedure_id').rows)
+        }
       />
       <RowsSection
         id="set-tests"

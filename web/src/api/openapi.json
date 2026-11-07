@@ -208,6 +208,101 @@
         ]
       }
     },
+    "/api/clinic/billing": {
+      "get": {
+        "operationId": "clinics_api_billing_settings",
+        "summary": "Billing Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingSettingsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Whether nurses see the cost, and the consultation fee (requirements §7).",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_billing_settings",
+        "summary": "Set Billing Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingSettingsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clinic/staff": {
+      "get": {
+        "operationId": "clinics_api_staff",
+        "summary": "Staff",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StaffOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's staff, to pass a patient or a section to (D-0014).",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/public/clinics/{slug}": {
       "get": {
         "operationId": "queues_api_public_clinic",
@@ -1389,9 +1484,116 @@
             }
           }
         },
+        "description": "Finish the visit and send the patient to the nurses or straight home (requirements §6).",
         "tags": [
           "visits"
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/visits/{visit_id}/reopen": {
+      "post": {
+        "operationId": "visits_api_reopen_visit",
+        "summary": "Reopen Visit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Reopen a visit finished today, e.g. when the patient comes back with a report (D-0014).\n\nEverything in it can be changed again, and the token goes back to \"with the\ndoctor\". An open hand-off to the nurses stays open, with its tasks as they are.",
+        "tags": [
+          "visits"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/visits/{visit_id}/tasks/{uid}": {
+      "put": {
+        "operationId": "visits_api_mark_task",
+        "summary": "Mark Task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "uid",
+            "schema": {
+              "format": "uuid",
+              "title": "Uid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Mark a medicine given, a procedure done or a precaution explained, or undo it.\n\nAnyone on staff can, in any visit: it is not writing in the visit (D-0014).",
+        "tags": [
+          "visits"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -1623,6 +1825,49 @@
         ]
       }
     },
+    "/api/catalogue/procedures": {
+      "get": {
+        "operationId": "catalogue_api_list_procedures",
+        "summary": "List Procedures",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProcedureOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's procedures. Visits offer the active ones. Kept in the admin panel for now.",
+        "tags": [
+          "catalogue"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/sets": {
       "get": {
         "operationId": "prescriptions_api_list_sets",
@@ -1760,6 +2005,266 @@
         "tags": [
           "prescription sets"
         ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/billing/visits/{visit_id}/total": {
+      "put": {
+        "operationId": "billing_api_change_total",
+        "summary": "Change Total",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change what the patient pays, or go back to the calculated total.\n\nNurses can when they may see costs and the doctor hasn't locked it. Nobody\ncan while the cash is marked collected.",
+        "tags": [
+          "billing"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/billing/visits/{visit_id}/lock": {
+      "put": {
+        "operationId": "billing_api_lock",
+        "summary": "Lock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A doctor locks the total, so nurses can't change it, or unlocks it.",
+        "tags": [
+          "billing"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/billing/visits/{visit_id}/collected": {
+      "put": {
+        "operationId": "billing_api_collected",
+        "summary": "Collected",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Mark the cash collected, or undo that. It fixes the total until undone.",
+        "tags": [
+          "billing"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/handoffs": {
+      "get": {
+        "operationId": "handoffs_api_list_handoffs",
+        "summary": "List Handoffs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HandoffListItem"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "What is passed to the logged-in user or to the nurses: open ones, and those done\ntoday, which stay on the Tasks screen for the rest of the day.\n\nDoctors see the nurses' hand-offs too, because they can do anything a nurse can.",
+        "tags": [
+          "hand-offs"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "handoffs_api_pass_on",
+        "summary": "Pass On",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Pass the patient, or one section of the visit, to someone on staff or to the nurses.",
+        "tags": [
+          "hand-offs"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/handoffs/{handoff_id}/done": {
+      "put": {
+        "operationId": "handoffs_api_mark_done",
+        "summary": "Mark Done",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handoff_id",
+            "schema": {
+              "title": "Handoff Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Anyone on staff marks a hand-off done, or open again.",
+        "tags": [
+          "hand-offs"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoneIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -2168,6 +2673,87 @@
           "permissions"
         ],
         "title": "PermissionsIn",
+        "type": "object"
+      },
+      "BillingSettingsOut": {
+        "properties": {
+          "nurses_see_cost": {
+            "title": "Nurses See Cost",
+            "type": "boolean"
+          },
+          "consultation_fee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consultation Fee"
+          },
+          "fee_hidden": {
+            "title": "Fee Hidden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nurses_see_cost",
+          "consultation_fee",
+          "fee_hidden"
+        ],
+        "title": "BillingSettingsOut",
+        "type": "object"
+      },
+      "BillingSettingsIn": {
+        "properties": {
+          "nurses_see_cost": {
+            "title": "Nurses See Cost",
+            "type": "boolean"
+          },
+          "consultation_fee": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consultation Fee"
+          }
+        },
+        "required": [
+          "nurses_see_cost"
+        ],
+        "title": "BillingSettingsIn",
+        "type": "object"
+      },
+      "StaffOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "title": "StaffOut",
         "type": "object"
       },
       "OpdWindowOut": {
@@ -2649,6 +3235,10 @@
             ],
             "title": "Visit Id"
           },
+          "handoff": {
+            "title": "Handoff",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2680,6 +3270,7 @@
           "visited_before",
           "patient",
           "visit_id",
+          "handoff",
           "created_at",
           "called_at"
         ],
@@ -3367,6 +3958,242 @@
         "title": "FamilyHistoryIn",
         "type": "object"
       },
+      "BillLineOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "consultation",
+              "medicine",
+              "procedure",
+              "test"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "price"
+        ],
+        "title": "BillLineOut",
+        "type": "object"
+      },
+      "BillOut": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BillLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "unpriced": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unpriced",
+            "type": "array"
+          },
+          "calculated": {
+            "title": "Calculated",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          },
+          "changed_by": {
+            "title": "Changed By",
+            "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "locked_by": {
+            "title": "Locked By",
+            "type": "string"
+          },
+          "locked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked At"
+          },
+          "collected": {
+            "title": "Collected",
+            "type": "boolean"
+          },
+          "collected_by": {
+            "title": "Collected By",
+            "type": "string"
+          },
+          "collected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collected At"
+          },
+          "can_change": {
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "can_lock": {
+            "title": "Can Lock",
+            "type": "boolean"
+          },
+          "can_collect": {
+            "title": "Can Collect",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lines",
+          "unpriced",
+          "calculated",
+          "total",
+          "changed_by",
+          "locked",
+          "locked_by",
+          "locked_at",
+          "collected",
+          "collected_by",
+          "collected_at",
+          "can_change",
+          "can_lock",
+          "can_collect"
+        ],
+        "title": "BillOut",
+        "type": "object"
+      },
+      "HandoffOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "patient",
+              "details",
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "section_label": {
+            "title": "Section Label",
+            "type": "string"
+          },
+          "to_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To User Id"
+          },
+          "to_name": {
+            "title": "To Name",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "at_finish": {
+            "title": "At Finish",
+            "type": "boolean"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "done_by": {
+            "title": "Done By",
+            "type": "string"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "visit_id",
+          "section",
+          "section_label",
+          "to_user_id",
+          "to_name",
+          "message",
+          "at_finish",
+          "created_by",
+          "created_at",
+          "done",
+          "done_by",
+          "done_at",
+          "tasks"
+        ],
+        "title": "HandoffOut",
+        "type": "object"
+      },
       "MedicineItem": {
         "properties": {
           "name": {
@@ -3513,6 +4340,44 @@
         "title": "PastVisitOut",
         "type": "object"
       },
+      "ProcedureItem": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "procedure_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procedure Id"
+          },
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "uid"
+        ],
+        "title": "ProcedureItem",
+        "type": "object"
+      },
       "SymptomItem": {
         "properties": {
           "uid": {
@@ -3538,6 +4403,69 @@
           "name"
         ],
         "title": "SymptomItem",
+        "type": "object"
+      },
+      "TaskOut": {
+        "description": "A medicine to give, a procedure to do or a precaution to explain (requirements §6).",
+        "properties": {
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "medicine",
+              "procedure",
+              "precaution"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "how": {
+            "title": "How",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "done_by": {
+            "title": "Done By",
+            "type": "string"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          }
+        },
+        "required": [
+          "uid",
+          "kind",
+          "name",
+          "how",
+          "note",
+          "done",
+          "done_by",
+          "done_at"
+        ],
+        "title": "TaskOut",
         "type": "object"
       },
       "TestItem": {
@@ -3668,7 +4596,7 @@
           },
           "procedures": {
             "items": {
-              "$ref": "#/components/schemas/OrderItem"
+              "$ref": "#/components/schemas/ProcedureItem"
             },
             "maxItems": 50,
             "title": "Procedures",
@@ -3725,6 +4653,14 @@
             ],
             "title": "Completed At"
           },
+          "handoff": {
+            "title": "Handoff",
+            "type": "string"
+          },
+          "can_reopen": {
+            "title": "Can Reopen",
+            "type": "boolean"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -3756,6 +4692,23 @@
             "title": "Test Results",
             "type": "array"
           },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "handoffs": {
+            "items": {
+              "$ref": "#/components/schemas/HandoffOut"
+            },
+            "title": "Handoffs",
+            "type": "array"
+          },
           "past_visits": {
             "items": {
               "$ref": "#/components/schemas/PastVisitOut"
@@ -3769,12 +4722,16 @@
           "status",
           "started_at",
           "completed_at",
+          "handoff",
+          "can_reopen",
           "version",
           "allowed",
           "token_number",
           "patient",
           "content",
           "test_results",
+          "bill",
+          "handoffs",
           "past_visits"
         ],
         "title": "VisitOut",
@@ -3852,7 +4809,7 @@
           },
           "procedures": {
             "items": {
-              "$ref": "#/components/schemas/OrderItem"
+              "$ref": "#/components/schemas/ProcedureItem"
             },
             "maxItems": 50,
             "title": "Procedures",
@@ -4020,6 +4977,52 @@
         "title": "TestResultIn",
         "type": "object"
       },
+      "FinishIn": {
+        "description": "Where the patient goes next (requirements §6). The doctor chooses each time.",
+        "properties": {
+          "handoff": {
+            "default": "patient",
+            "enum": [
+              "nurses",
+              "patient"
+            ],
+            "title": "Handoff",
+            "type": "string"
+          },
+          "to_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To User Id"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "FinishIn",
+        "type": "object"
+      },
+      "TaskIn": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "TaskIn",
+        "type": "object"
+      },
       "DrugOut": {
         "properties": {
           "id": {
@@ -4084,6 +5087,17 @@
             "title": "Precautions",
             "type": "string"
           },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
@@ -4115,6 +5129,7 @@
           "timing",
           "duration",
           "precautions",
+          "price",
           "is_active",
           "banned_warning",
           "live_rules",
@@ -4209,6 +5224,17 @@
             "title": "Precautions",
             "type": "string"
           },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
           "is_active": {
             "title": "Is Active",
             "type": "boolean"
@@ -4247,6 +5273,7 @@
           "timing",
           "duration",
           "precautions",
+          "price",
           "is_active",
           "banned_warning",
           "live_rules",
@@ -4556,6 +5583,46 @@
         "title": "LabTestOut",
         "type": "object"
       },
+      "ProcedureOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "instructions": {
+            "title": "Instructions",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "instructions",
+          "price",
+          "is_active"
+        ],
+        "title": "ProcedureOut",
+        "type": "object"
+      },
       "MedicineRow": {
         "properties": {
           "name": {
@@ -4634,6 +5701,38 @@
         "title": "OrderRow",
         "type": "object"
       },
+      "ProcedureRow": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "procedure_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procedure Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProcedureRow",
+        "type": "object"
+      },
       "SetOut": {
         "properties": {
           "name": {
@@ -4668,7 +5767,7 @@
           },
           "procedures": {
             "items": {
-              "$ref": "#/components/schemas/OrderRow"
+              "$ref": "#/components/schemas/ProcedureRow"
             },
             "maxItems": 50,
             "title": "Procedures",
@@ -4771,7 +5870,7 @@
           },
           "procedures": {
             "items": {
-              "$ref": "#/components/schemas/OrderRow"
+              "$ref": "#/components/schemas/ProcedureRow"
             },
             "maxItems": 50,
             "title": "Procedures",
@@ -4790,6 +5889,272 @@
           "name"
         ],
         "title": "SetIn",
+        "type": "object"
+      },
+      "TotalIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          }
+        },
+        "title": "TotalIn",
+        "type": "object"
+      },
+      "LockIn": {
+        "properties": {
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "locked"
+        ],
+        "title": "LockIn",
+        "type": "object"
+      },
+      "CollectedIn": {
+        "properties": {
+          "collected": {
+            "title": "Collected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collected"
+        ],
+        "title": "CollectedIn",
+        "type": "object"
+      },
+      "HandoffListItem": {
+        "description": "A hand-off on the Tasks screen, with who the patient is.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "patient",
+              "details",
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "section_label": {
+            "title": "Section Label",
+            "type": "string"
+          },
+          "to_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To User Id"
+          },
+          "to_name": {
+            "title": "To Name",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "at_finish": {
+            "title": "At Finish",
+            "type": "boolean"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "done_by": {
+            "title": "Done By",
+            "type": "string"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "visit_status": {
+            "title": "Visit Status",
+            "type": "string"
+          },
+          "token_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Number"
+          },
+          "patient_name": {
+            "title": "Patient Name",
+            "type": "string"
+          },
+          "patient_age": {
+            "title": "Patient Age",
+            "type": "string"
+          },
+          "patient_gender": {
+            "title": "Patient Gender",
+            "type": "string"
+          },
+          "clinic_patient_id": {
+            "title": "Clinic Patient Id",
+            "type": "string"
+          },
+          "for_me": {
+            "title": "For Me",
+            "type": "boolean"
+          },
+          "bill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "visit_id",
+          "section",
+          "section_label",
+          "to_user_id",
+          "to_name",
+          "message",
+          "at_finish",
+          "created_by",
+          "created_at",
+          "done",
+          "done_by",
+          "done_at",
+          "tasks",
+          "visit_status",
+          "token_number",
+          "patient_name",
+          "patient_age",
+          "patient_gender",
+          "clinic_patient_id",
+          "for_me",
+          "bill"
+        ],
+        "title": "HandoffListItem",
+        "type": "object"
+      },
+      "HandoffIn": {
+        "properties": {
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "integer"
+          },
+          "section": {
+            "default": "patient",
+            "enum": [
+              "patient",
+              "details",
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "to_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To User Id"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visit_id"
+        ],
+        "title": "HandoffIn",
+        "type": "object"
+      },
+      "DoneIn": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "DoneIn",
         "type": "object"
       }
     },

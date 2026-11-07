@@ -46,3 +46,12 @@ def can(user: User, action: Action) -> bool:
 
 def allowed_out(user: User) -> AllowedOut:
     return AllowedOut(**{action: can(user, action) for action in ACTIONS})
+
+
+def can_see_cost(user: User) -> bool:
+    """Doctors always see what a visit costs; nurses when the clinic says so (requirements §7)."""
+    if user.clinic_id is None:
+        return False
+    return user.has_role(Role.DOCTOR) or (
+        user.has_role(Role.NURSE) and user.clinic.get_settings().billing.nurses_see_cost
+    )

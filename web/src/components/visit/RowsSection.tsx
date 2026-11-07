@@ -69,7 +69,8 @@ export function RowsSection<Row extends BaseRow>({
   }
 
   return (
-    <Card>
+    // The id lets a link open the visit at this section, e.g. from the Tasks screen.
+    <Card id={id} className="scroll-mt-20">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
       </CardHeader>

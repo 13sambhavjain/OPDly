@@ -3,7 +3,7 @@ from datetime import datetime
 from ninja import Field, Schema
 from pydantic import field_validator
 
-from visits.schemas import Line, MedicineRow, OrderRow, TestRow
+from visits.schemas import Line, MedicineRow, OrderRow, ProcedureRow, TestRow
 
 from .models import PrescriptionSet
 
@@ -13,7 +13,7 @@ class SetIn(Schema):
     tags: list[Line] = Field(default_factory=list, max_length=20)
     medicines: list[MedicineRow] = Field(default_factory=list, max_length=50)
     precautions: list[OrderRow] = Field(default_factory=list, max_length=50)
-    procedures: list[OrderRow] = Field(default_factory=list, max_length=50)
+    procedures: list[ProcedureRow] = Field(default_factory=list, max_length=50)
     tests: list[TestRow] = Field(default_factory=list, max_length=50)
 
     @field_validator("tags")

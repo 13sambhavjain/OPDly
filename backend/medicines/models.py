@@ -55,6 +55,9 @@ class Drug(ClinicScoped):
     duration = models.CharField(max_length=100, blank=True)
     # Copied into the medicine's note in the visit, e.g. "May cause drowsiness".
     precautions = models.CharField(max_length=300, blank=True)
+    # What the clinic charges when it gives this medicine in a visit (a strip, a
+    # bottle), for the bill (requirements §7). Empty for one the patient buys elsewhere.
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     # A medicine no longer used is turned off rather than deleted, so old visits keep it.
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

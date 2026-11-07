@@ -8,6 +8,7 @@ import { MedicinesPage } from '@/pages/MedicinesPage'
 import { QueuePage } from '@/pages/QueuePage'
 import { SetPage, SetsPage } from '@/pages/SetsPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { TasksPage } from '@/pages/TasksPage'
 import { TokenStatusPage } from '@/pages/TokenStatusPage'
 import { VisitPage } from '@/pages/VisitPage'
 
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <Navigate to="/queue" replace /> },
       { path: '/queue', element: <QueuePage /> },
       { path: '/visits/:visitId', element: <VisitPage /> },
+      { path: '/tasks', element: <TasksPage /> },
       { path: '/medicines', element: <MedicinesPage /> },
       { path: '/medicines/:drugId', element: <MedicinePage /> },
       { path: '/sets', element: <SetsPage /> },

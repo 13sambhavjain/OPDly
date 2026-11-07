@@ -2,9 +2,11 @@ from django.http import HttpRequest
 from ninja import NinjaAPI
 
 from accounts.api import router as auth_router
+from billing.api import router as billing_router
 from catalogue.api import router as catalogue_router
 from clinics.api import router as clinic_router
 from clinics.fields import FieldError
+from handoffs.api import router as handoffs_router
 from medicines.api import router as medicines_router
 from patients.api import router as patients_router
 from prescriptions.api import router as sets_router
@@ -24,6 +26,8 @@ api.add_router("/visits", visits_router)
 api.add_router("/medicines", medicines_router)
 api.add_router("/catalogue", catalogue_router)
 api.add_router("/sets", sets_router)
+api.add_router("/billing", billing_router)
+api.add_router("/handoffs", handoffs_router)
 
 
 @api.exception_handler(QueueError)

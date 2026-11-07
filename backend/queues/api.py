@@ -69,6 +69,7 @@ def token_out(token: Token, today) -> TokenOut:
         visited_before=intake.get("visited_before"),
         patient=patient_out(patient, today) if patient else None,
         visit_id=visit.pk if visit else None,
+        handoff=visit.handoff if visit else "",
         created_at=token.created_at,
         called_at=token.called_at,
     )

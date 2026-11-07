@@ -27,6 +27,14 @@ export function useSets() {
   })
 }
 
+export function useProcedures() {
+  return useQuery({
+    queryKey: ['procedures'],
+    queryFn: () => unwrap(api.GET('/api/catalogue/procedures')),
+    staleTime: 60_000,
+  })
+}
+
 export function useLabTests() {
   return useQuery({
     queryKey: ['lab-tests'],
@@ -78,7 +86,7 @@ export function useSetTestResult(visitId: number) {
   })
 }
 
-type ListKey = 'drug_id' | 'lab_test_id'
+type ListKey = 'drug_id' | 'lab_test_id' | 'procedure_id'
 
 /**
  * Link rows to the clinic's list by name: a row whose name was just changed
@@ -101,6 +109,31 @@ export function linkByName<K extends ListKey, Row extends { uid: string; name: s
     return id === (row[key] ?? null) ? row : { ...row, [key]: id }
   })
   return { rows, linked }
+}
+
+/**
+ * linkByName for tests and procedures, which also copies a just-linked item's
+ * instructions (such as fasting) into the row's note when the note is empty.
+ */
+export function linkWithInstructions<
+  K extends 'lab_test_id' | 'procedure_id',
+  Row extends { uid: string; name: string; note?: string } & Partial<Record<K, number | null>>,
+>(
+  next: Row[],
+  previous: Row[],
+  items: { id: number; name: string; instructions: string }[],
+  key: K,
+): Row[] {
+  const ids = new Map(items.map((i) => [i.name.toLowerCase(), i.id]))
+  const instructions = new Map(items.map((i) => [i.id, i.instructions]))
+  const { rows, linked } = linkByName(next, previous, ids, key)
+  const picked = new Set(linked)
+  return rows.map((row) => {
+    const id = row[key]
+    return picked.has(row.uid) && !row.note && id != null
+      ? { ...row, note: instructions.get(id) ?? '' }
+      : row
+  })
 }
 
 /**

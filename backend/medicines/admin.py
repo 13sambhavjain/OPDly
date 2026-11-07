@@ -31,7 +31,7 @@ class DoseRuleInline(admin.StackedInline):
 
 @admin.register(Drug)
 class DrugAdmin(admin.ModelAdmin):
-    list_display = ("name", "form", "dose", "frequency", "is_active")
+    list_display = ("name", "form", "dose", "frequency", "price", "is_active")
     list_filter = ("clinic", "form", "is_active")
     search_fields = ("name",)
     inlines = [DoseRuleInline]

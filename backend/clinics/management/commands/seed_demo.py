@@ -17,9 +17,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Role, User
-from catalogue.models import LabTest
-from catalogue.starter import load_starter_tests
+from billing.models import Bill
+from catalogue.models import LabTest, Procedure
+from catalogue.starter import load_starter_procedures, load_starter_tests
 from clinics.models import Clinic, Department, Facility, Location
+from handoffs.models import Handoff
 from medicines.models import DoseRule, Drug
 from medicines.starter import load_starter_drugs
 from patients.models import FamilyHistory, Patient, PatientCondition, PatientIdCounter, Relation
@@ -114,7 +116,9 @@ class Command(BaseCommand):
                         day: [{"start": "07:00", "end": "23:00"}]
                         for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
                     }
-                }
+                },
+                # A made-up fee, so the bill shows one.
+                "billing": {"consultation_fee": "200"},
             },
         )
         facility = Facility.objects.create(clinic=clinic, name="Main building")
@@ -138,9 +142,10 @@ class Command(BaseCommand):
         self._past_visits(clinic, doctor, patients, rng)
         self._history(clinic, doctor, patients[1])
         pregnant = self._pregnant_patient(clinic, doctor)
-        self._queue_today(queue, patients, pregnant)
         self._medicines(clinic, doctor)
         self._tests_and_sets(clinic, doctor, pregnant)
+        self._queue_today(queue, patients, pregnant)
+        self._sent_to_nurses(queue, doctor, patients[5])
 
         self.stdout.write(self.style.SUCCESS("Demo clinic ready."))
         self.stdout.write(
@@ -155,6 +160,7 @@ class Command(BaseCommand):
         DoseRule.objects.filter(clinic=clinic).delete()
         Drug.objects.filter(clinic=clinic).delete()
         LabTest.objects.filter(clinic=clinic).delete()
+        Procedure.objects.filter(clinic=clinic).delete()
         PatientCondition.objects.filter(clinic=clinic).delete()
         FamilyHistory.objects.filter(clinic=clinic).delete()
         Token.objects.filter(clinic=clinic).delete()
@@ -313,6 +319,15 @@ class Command(BaseCommand):
                 duration=duration,
                 precautions=precautions,
             )
+        # Made-up prices on the few medicines the demo clinic gives out itself.
+        prices = {
+            "Paracetamol 500 mg tablet": 20,
+            "Paracetamol 250 mg/5 ml syrup": 45,
+            "Oral rehydration salts sachet": 20,
+            "Zinc 20 mg dispersible tablet": 30,
+        }
+        for name, price in prices.items():
+            Drug.objects.filter(pk=drugs[name].pk).update(price=Decimal(price))
         example = "Example rule in the demo data. Check rules against a current reference."
         syrup = drugs["Paracetamol 250 mg/5 ml syrup"]
         rules = [
@@ -363,11 +378,15 @@ class Command(BaseCommand):
             )
 
     def _tests_and_sets(self, clinic, doctor, pregnant: Patient):
-        """The starter tests (with made-up prices on a few) and sets, and one typed result."""
+        """The starter tests and procedures (made-up prices on a few), the sets, and a result."""
         load_starter_tests(clinic)
+        load_starter_procedures(clinic)
         prices = {"CBC": 250, "Blood sugar (fasting)": 80, "Lipid profile": 500, "Chest X-ray": 400}
         for name, price in prices.items():
             LabTest.objects.filter(clinic=clinic, name=name).update(price=Decimal(price))
+        prices = {"Injection (IM)": 50, "Dressing": 100, "Nebulisation": 80, "Suturing": 300}
+        for name, price in prices.items():
+            Procedure.objects.filter(clinic=clinic, name=name).update(price=Decimal(price))
         load_starter_sets(clinic, created_by=doctor)
         # The pregnant patient came back with her blood count.
         cbc = Order.objects.filter(
@@ -377,6 +396,69 @@ class Command(BaseCommand):
             TestResult.objects.create(
                 clinic=clinic, order=cbc, text="Hb 11.2 g/dL. Otherwise normal.", recorded_by=doctor
             )
+
+    def _sent_to_nurses(self, queue: Queue, doctor, patient: Patient):
+        """Token 5: seen already, and sent to the nurses with one task done."""
+        clinic = queue.clinic
+        state = queue_services.current_state(queue)
+        token = queue_services.create_token(
+            state, source=Token.Source.STAFF, intake={}, patient=patient
+        )
+        token.status = Token.Status.DONE
+        token.called_at = timezone.now()
+        token.save()
+        visit = Visit.objects.create(
+            clinic=clinic,
+            patient=patient,
+            token=token,
+            doctor=doctor,
+            started_by=doctor,
+            status=Visit.Status.COMPLETED,
+            handoff=Visit.Handoff.NURSES,
+            symptoms=[{"uid": str(uuid.uuid4()), "name": "Fever", "duration": "2 days"}],
+            notes="Viral fever likely. Cut on the left palm, cleaned.",
+            completed_at=timezone.now(),
+        )
+        drug = Drug.objects.get(clinic=clinic, name="Paracetamol 500 mg tablet")
+        dressing = Procedure.objects.get(clinic=clinic, name="Dressing")
+        injection = Procedure.objects.get(clinic=clinic, name="Injection (IM)")
+        rows = [
+            (Order.Kind.MEDICINE, "Paracetamol 500 mg tablet", {"drug": drug, "dose": "1 tab"}),
+            (Order.Kind.PROCEDURE, "Injection (IM)", {"procedure": injection}),
+            (Order.Kind.PROCEDURE, "Dressing", {"procedure": dressing, "note": "Left palm"}),
+            (Order.Kind.PRECAUTION, "Keep the dressing dry", {}),
+            (Order.Kind.PRECAUTION, "Plenty of fluids", {}),
+        ]
+        for position, (kind, name, more) in enumerate(rows):
+            item = more.get("drug") or more.get("procedure")
+            Order.objects.create(
+                clinic=clinic,
+                visit=visit,
+                kind=kind,
+                position=position,
+                name=name,
+                price=item.price if item else None,
+                frequency="1-1-1" if kind == Order.Kind.MEDICINE else "",
+                duration="3 days" if kind == Order.Kind.MEDICINE else "",
+                # The injection is given already.
+                done_at=timezone.now() if name == "Injection (IM)" else None,
+                done_by=doctor if name == "Injection (IM)" else None,
+                **more,
+            )
+        Bill.objects.create(
+            clinic=clinic,
+            visit=visit,
+            prices_fixed_at=timezone.now(),
+            consultation_fee=clinic.get_settings().billing.consultation_fee,
+        )
+        Handoff.objects.create(
+            clinic=clinic,
+            visit=visit,
+            to_user=None,
+            message="Dressing after the injection, please.",
+            at_finish=True,
+            created_by=doctor,
+        )
 
     def _queue_today(self, queue: Queue, patients: list[Patient], pregnant: Patient):
         state = queue_services.current_state(queue)

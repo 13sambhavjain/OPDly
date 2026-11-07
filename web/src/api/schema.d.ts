@@ -119,6 +119,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clinic/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Billing Settings
+         * @description Whether nurses see the cost, and the consultation fee (requirements §7).
+         */
+        get: operations["clinics_api_billing_settings"];
+        /** Set Billing Settings */
+        put: operations["clinics_api_set_billing_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinic/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff
+         * @description The clinic's staff, to pass a patient or a section to (D-0014).
+         */
+        get: operations["clinics_api_staff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/clinics/{slug}": {
         parameters: {
             query?: never;
@@ -562,8 +603,56 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Finish Visit */
+        /**
+         * Finish Visit
+         * @description Finish the visit and send the patient to the nurses or straight home (requirements §6).
+         */
         post: operations["visits_api_finish_visit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits/{visit_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Visit
+         * @description Reopen a visit finished today, e.g. when the patient comes back with a report (D-0014).
+         *
+         *     Everything in it can be changed again, and the token goes back to "with the
+         *     doctor". An open hand-off to the nurses stays open, with its tasks as they are.
+         */
+        post: operations["visits_api_reopen_visit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/visits/{visit_id}/tasks/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark Task
+         * @description Mark a medicine given, a procedure done or a precaution explained, or undo it.
+         *
+         *     Anyone on staff can, in any visit: it is not writing in the visit (D-0014).
+         */
+        put: operations["visits_api_mark_task"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -672,6 +761,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalogue/procedures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Procedures
+         * @description The clinic's procedures. Visits offer the active ones. Kept in the admin panel for now.
+         */
+        get: operations["catalogue_api_list_procedures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sets": {
         parameters: {
             query?: never;
@@ -712,6 +821,116 @@ export interface paths {
          * @description Visits that used the set keep their rows: applying a set copies them.
          */
         delete: operations["prescriptions_api_delete_set"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/visits/{visit_id}/total": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Total
+         * @description Change what the patient pays, or go back to the calculated total.
+         *
+         *     Nurses can when they may see costs and the doctor hasn't locked it. Nobody
+         *     can while the cash is marked collected.
+         */
+        put: operations["billing_api_change_total"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/visits/{visit_id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lock
+         * @description A doctor locks the total, so nurses can't change it, or unlocks it.
+         */
+        put: operations["billing_api_lock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/visits/{visit_id}/collected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Collected
+         * @description Mark the cash collected, or undo that. It fixes the total until undone.
+         */
+        put: operations["billing_api_collected"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/handoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Handoffs
+         * @description What is passed to the logged-in user or to the nurses: open ones, and those done
+         *     today, which stay on the Tasks screen for the rest of the day.
+         *
+         *     Doctors see the nurses' hand-offs too, because they can do anything a nurse can.
+         */
+        get: operations["handoffs_api_list_handoffs"];
+        put?: never;
+        /**
+         * Pass On
+         * @description Pass the patient, or one section of the visit, to someone on staff or to the nurses.
+         */
+        post: operations["handoffs_api_pass_on"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/handoffs/{handoff_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark Done
+         * @description Anyone on staff marks a hand-off done, or open again.
+         */
+        put: operations["handoffs_api_mark_done"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -871,6 +1090,31 @@ export interface components {
             permissions: {
                 [key: string]: "nurse" | "doctor";
             };
+        };
+        /** BillingSettingsOut */
+        BillingSettingsOut: {
+            /** Nurses See Cost */
+            nurses_see_cost: boolean;
+            /** Consultation Fee */
+            consultation_fee: string | null;
+            /** Fee Hidden */
+            fee_hidden: boolean;
+        };
+        /** BillingSettingsIn */
+        BillingSettingsIn: {
+            /** Nurses See Cost */
+            nurses_see_cost: boolean;
+            /** Consultation Fee */
+            consultation_fee?: number | string | null;
+        };
+        /** StaffOut */
+        StaffOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
         };
         /** OpdWindowOut */
         OpdWindowOut: {
@@ -1089,6 +1333,8 @@ export interface components {
             patient: components["schemas"]["PatientOut"] | null;
             /** Visit Id */
             visit_id: number | null;
+            /** Handoff */
+            handoff: string;
             /**
              * Created At
              * Format: date-time
@@ -1405,6 +1651,86 @@ export interface components {
              */
             note: string;
         };
+        /** BillLineOut */
+        BillLineOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "consultation" | "medicine" | "procedure" | "test";
+            /** Name */
+            name: string;
+            /** Price */
+            price: string;
+        };
+        /** BillOut */
+        BillOut: {
+            /** Lines */
+            lines: components["schemas"]["BillLineOut"][];
+            /** Unpriced */
+            unpriced: string[];
+            /** Calculated */
+            calculated: string;
+            /** Total */
+            total: string;
+            /** Changed By */
+            changed_by: string;
+            /** Locked */
+            locked: boolean;
+            /** Locked By */
+            locked_by: string;
+            /** Locked At */
+            locked_at: string | null;
+            /** Collected */
+            collected: boolean;
+            /** Collected By */
+            collected_by: string;
+            /** Collected At */
+            collected_at: string | null;
+            /** Can Change */
+            can_change: boolean;
+            /** Can Lock */
+            can_lock: boolean;
+            /** Can Collect */
+            can_collect: boolean;
+        };
+        /** HandoffOut */
+        HandoffOut: {
+            /** Id */
+            id: number;
+            /** Visit Id */
+            visit_id: number;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "patient" | "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            /** Section Label */
+            section_label: string;
+            /** To User Id */
+            to_user_id: number | null;
+            /** To Name */
+            to_name: string;
+            /** Message */
+            message: string;
+            /** At Finish */
+            at_finish: boolean;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: boolean;
+            /** Done By */
+            done_by: string;
+            /** Done At */
+            done_at: string | null;
+            /** Tasks */
+            tasks: components["schemas"]["TaskOut"][];
+        };
         /** MedicineItem */
         MedicineItem: {
             /** Name */
@@ -1478,6 +1804,23 @@ export interface components {
             /** Family History */
             family_history: components["schemas"]["FamilyHistoryOut"][];
         };
+        /** ProcedureItem */
+        ProcedureItem: {
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Procedure Id */
+            procedure_id?: number | null;
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+        };
         /** SymptomItem */
         SymptomItem: {
             /**
@@ -1492,6 +1835,34 @@ export interface components {
              * @default
              */
             duration: string;
+        };
+        /**
+         * TaskOut
+         * @description A medicine to give, a procedure to do or a precaution to explain (requirements §6).
+         */
+        TaskOut: {
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "medicine" | "procedure" | "precaution";
+            /** Name */
+            name: string;
+            /** How */
+            how: string;
+            /** Note */
+            note: string;
+            /** Done */
+            done: boolean;
+            /** Done By */
+            done_by: string;
+            /** Done At */
+            done_at: string | null;
         };
         /** TestItem */
         TestItem: {
@@ -1563,7 +1934,7 @@ export interface components {
              */
             precautions_note: string;
             /** Procedures */
-            procedures?: components["schemas"]["OrderItem"][];
+            procedures?: components["schemas"]["ProcedureItem"][];
             /**
              * Procedures Note
              * @default
@@ -1590,6 +1961,10 @@ export interface components {
             started_at: string;
             /** Completed At */
             completed_at: string | null;
+            /** Handoff */
+            handoff: string;
+            /** Can Reopen */
+            can_reopen: boolean;
             /** Version */
             version: number;
             allowed: components["schemas"]["AllowedOut"];
@@ -1599,6 +1974,9 @@ export interface components {
             content: components["schemas"]["VisitContent"];
             /** Test Results */
             test_results: components["schemas"]["TestResultOut"][];
+            bill: components["schemas"]["BillOut"] | null;
+            /** Handoffs */
+            handoffs: components["schemas"]["HandoffOut"][];
             /** Past Visits */
             past_visits: components["schemas"]["PastVisitOut"][];
         };
@@ -1640,7 +2018,7 @@ export interface components {
              */
             precautions_note: string;
             /** Procedures */
-            procedures?: components["schemas"]["OrderItem"][];
+            procedures?: components["schemas"]["ProcedureItem"][];
             /**
              * Procedures Note
              * @default
@@ -1704,6 +2082,30 @@ export interface components {
              */
             text: string;
         };
+        /**
+         * FinishIn
+         * @description Where the patient goes next (requirements §6). The doctor chooses each time.
+         */
+        FinishIn: {
+            /**
+             * Handoff
+             * @default patient
+             * @enum {string}
+             */
+            handoff: "nurses" | "patient";
+            /** To User Id */
+            to_user_id?: number | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** TaskIn */
+        TaskIn: {
+            /** Done */
+            done: boolean;
+        };
         /** DrugOut */
         DrugOut: {
             /** Id */
@@ -1732,6 +2134,8 @@ export interface components {
             duration: string;
             /** Precautions */
             precautions: string;
+            /** Price */
+            price: string | null;
             /** Is Active */
             is_active: boolean;
             /** Banned Warning */
@@ -1782,6 +2186,8 @@ export interface components {
             duration: string;
             /** Precautions */
             precautions: string;
+            /** Price */
+            price: string | null;
             /** Is Active */
             is_active: boolean;
             /** Banned Warning */
@@ -1902,6 +2308,19 @@ export interface components {
             /** Is Active */
             is_active: boolean;
         };
+        /** ProcedureOut */
+        ProcedureOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Instructions */
+            instructions: string;
+            /** Price */
+            price: string | null;
+            /** Is Active */
+            is_active: boolean;
+        };
         /** MedicineRow */
         MedicineRow: {
             /** Name */
@@ -1947,6 +2366,18 @@ export interface components {
              */
             note: string;
         };
+        /** ProcedureRow */
+        ProcedureRow: {
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Procedure Id */
+            procedure_id?: number | null;
+        };
         /** SetOut */
         SetOut: {
             /** Name */
@@ -1958,7 +2389,7 @@ export interface components {
             /** Precautions */
             precautions?: components["schemas"]["OrderRow"][];
             /** Procedures */
-            procedures?: components["schemas"]["OrderRow"][];
+            procedures?: components["schemas"]["ProcedureRow"][];
             /** Tests */
             tests?: components["schemas"]["TestRow"][];
             /** Id */
@@ -1994,9 +2425,102 @@ export interface components {
             /** Precautions */
             precautions?: components["schemas"]["OrderRow"][];
             /** Procedures */
-            procedures?: components["schemas"]["OrderRow"][];
+            procedures?: components["schemas"]["ProcedureRow"][];
             /** Tests */
             tests?: components["schemas"]["TestRow"][];
+        };
+        /** TotalIn */
+        TotalIn: {
+            /** Amount */
+            amount?: number | string | null;
+        };
+        /** LockIn */
+        LockIn: {
+            /** Locked */
+            locked: boolean;
+        };
+        /** CollectedIn */
+        CollectedIn: {
+            /** Collected */
+            collected: boolean;
+        };
+        /**
+         * HandoffListItem
+         * @description A hand-off on the Tasks screen, with who the patient is.
+         */
+        HandoffListItem: {
+            /** Id */
+            id: number;
+            /** Visit Id */
+            visit_id: number;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "patient" | "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            /** Section Label */
+            section_label: string;
+            /** To User Id */
+            to_user_id: number | null;
+            /** To Name */
+            to_name: string;
+            /** Message */
+            message: string;
+            /** At Finish */
+            at_finish: boolean;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: boolean;
+            /** Done By */
+            done_by: string;
+            /** Done At */
+            done_at: string | null;
+            /** Tasks */
+            tasks: components["schemas"]["TaskOut"][];
+            /** Visit Status */
+            visit_status: string;
+            /** Token Number */
+            token_number: number | null;
+            /** Patient Name */
+            patient_name: string;
+            /** Patient Age */
+            patient_age: string;
+            /** Patient Gender */
+            patient_gender: string;
+            /** Clinic Patient Id */
+            clinic_patient_id: string;
+            /** For Me */
+            for_me: boolean;
+            bill: components["schemas"]["BillOut"] | null;
+        };
+        /** HandoffIn */
+        HandoffIn: {
+            /** Visit Id */
+            visit_id: number;
+            /**
+             * Section
+             * @default patient
+             * @enum {string}
+             */
+            section: "patient" | "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            /** To User Id */
+            to_user_id?: number | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** DoneIn */
+        DoneIn: {
+            /** Done */
+            done: boolean;
         };
     };
     responses: never;
@@ -2147,6 +2671,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PermissionOut"][];
+                };
+            };
+        };
+    };
+    clinics_api_billing_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettingsOut"];
+                };
+            };
+        };
+    };
+    clinics_api_set_billing_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettingsOut"];
+                };
+            };
+        };
+    };
+    clinics_api_staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOut"][];
                 };
             };
         };
@@ -2790,6 +3378,32 @@ export interface operations {
             };
             cookie?: never;
         };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+        };
+    };
+    visits_api_reopen_visit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
         requestBody?: never;
         responses: {
             /** @description OK */
@@ -2799,6 +3413,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+        };
+    };
+    visits_api_mark_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
         };
@@ -2921,6 +3562,28 @@ export interface operations {
             };
         };
     };
+    catalogue_api_list_procedures: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedureOut"][];
+                };
+            };
+        };
+    };
     prescriptions_api_list_sets: {
         parameters: {
             query?: never;
@@ -3008,6 +3671,154 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    billing_api_change_total: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotalIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillOut"];
+                };
+            };
+        };
+    };
+    billing_api_lock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LockIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillOut"];
+                };
+            };
+        };
+    };
+    billing_api_collected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectedIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillOut"];
+                };
+            };
+        };
+    };
+    handoffs_api_list_handoffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffListItem"][];
+                };
+            };
+        };
+    };
+    handoffs_api_pass_on: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoffIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffOut"];
+                };
+            };
+        };
+    };
+    handoffs_api_mark_done: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                handoff_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoneIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffOut"];
+                };
             };
         };
     };

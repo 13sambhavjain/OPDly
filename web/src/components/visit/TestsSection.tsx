@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { type Column, RowsSection } from '@/components/visit/RowsSection'
 import { formatDate } from '@/lib/format'
 import {
-  linkByName,
+  linkWithInstructions,
   type TestItem,
   type TestResult,
   useLabTests,
@@ -42,21 +42,11 @@ export function TestsSection({
   onNote: (note: string) => void
 }) {
   const tests = useLabTests()
-  const ids = new Map((tests.data ?? []).map((t) => [t.name.toLowerCase(), t.id]))
-  const instructions = new Map((tests.data ?? []).map((t) => [t.id, t.instructions]))
   const saved = new Set((visit.content.tests ?? []).map((t) => t.uid))
   const results = new Map(visit.test_results.map((r) => [r.uid, r]))
 
   function change(next: TestItem[]) {
-    const { rows: updated, linked } = linkByName(next, rows, ids, 'lab_test_id')
-    const picked = new Set(linked)
-    onRows(
-      updated.map((row) =>
-        picked.has(row.uid) && !row.note && row.lab_test_id != null
-          ? { ...row, note: instructions.get(row.lab_test_id) ?? '' }
-          : row,
-      ),
-    )
+    onRows(linkWithInstructions(next, rows, tests.data ?? [], 'lab_test_id'))
   }
 
   const columns: Column<TestItem>[] = [

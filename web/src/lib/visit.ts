@@ -18,6 +18,7 @@ export type ConditionDef = Schemas['ConditionDef']
 export type Symptom = Schemas['SymptomItem']
 export type Medicine = Schemas['MedicineItem']
 export type Order = Schemas['OrderItem']
+export type ProcedureItem = Schemas['ProcedureItem']
 
 export const newUid = () => crypto.randomUUID()
 
@@ -349,12 +350,33 @@ export function useVisitDraft(visit: Visit, visitFields: FieldDef[], invalid: st
   return { draft, setDraft, status, dirty: dirty || saving, save, halt }
 }
 
+/** Finish the visit, sending the patient to the nurses or straight home (requirements §6). */
 export function useFinishVisit(visitId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['FinishIn']) =>
+      unwrap(
+        api.POST('/api/visits/{visit_id}/finish', {
+          params: { path: { visit_id: visitId } },
+          body,
+        }),
+      ),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['visit', visitId], data)
+      queryClient.invalidateQueries({ queryKey: ['queue'] })
+      queryClient.invalidateQueries({ queryKey: ['handoffs'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+/** Reopen a visit finished today, e.g. when the patient is back with a report (D-0014). */
+export function useReopenVisit(visitId: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
       unwrap(
-        api.POST('/api/visits/{visit_id}/finish', { params: { path: { visit_id: visitId } } }),
+        api.POST('/api/visits/{visit_id}/reopen', { params: { path: { visit_id: visitId } } }),
       ),
     onSuccess: (data) => {
       queryClient.setQueryData(['visit', visitId], data)

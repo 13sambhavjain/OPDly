@@ -1,10 +1,14 @@
+from decimal import Decimal
+
 from django.http import HttpRequest
-from ninja import Router, Schema
+from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from pydantic import ValidationError
 
-from accounts.permissions import ACTIONS, Action
+from accounts.models import Role, User
+from accounts.permissions import ACTIONS, Action, can_see_cost
 from accounts.security import doctor_auth, nurse_auth
+from billing.schemas import money
 from patients.models import Relation
 from patients.schemas import RelationName
 
@@ -87,3 +91,67 @@ def set_permissions(request: HttpRequest, data: PermissionsIn):
         raise HttpError(422, str(exc)) from exc
     clinic.save(update_fields=["settings"])
     return _permissions(clinic)
+
+
+class BillingSettingsOut(Schema):
+    nurses_see_cost: bool
+    # None: no consultation fee, or the user may not see costs (see fee_hidden).
+    consultation_fee: Decimal | None
+    fee_hidden: bool
+
+
+class BillingSettingsIn(Schema):
+    nurses_see_cost: bool
+    # None: no consultation fee.
+    consultation_fee: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+
+
+def _billing(request: HttpRequest) -> BillingSettingsOut:
+    current = request.auth.clinic.get_settings().billing
+    fee = current.consultation_fee
+    hidden = not can_see_cost(request.auth)
+    return BillingSettingsOut(
+        nurses_see_cost=current.nurses_see_cost,
+        consultation_fee=None if hidden or fee is None else money(fee),
+        fee_hidden=hidden,
+    )
+
+
+@router.get("/billing", response=BillingSettingsOut)
+def billing_settings(request: HttpRequest):
+    """Whether nurses see the cost, and the consultation fee (requirements §7)."""
+    return _billing(request)
+
+
+@router.put("/billing", response=BillingSettingsOut, auth=doctor_auth)
+def set_billing_settings(request: HttpRequest, data: BillingSettingsIn):
+    clinic = request.auth.clinic
+    settings = dict(clinic.settings)
+    fee = data.consultation_fee
+    settings["billing"] = {
+        **settings.get("billing", {}),
+        "nurses_see_cost": data.nurses_see_cost,
+        "consultation_fee": str(fee) if fee is not None else None,
+    }
+    try:
+        clinic.settings = settings
+        clinic.get_settings()
+    except ValidationError as exc:
+        raise HttpError(422, str(exc)) from exc
+    clinic.save(update_fields=["settings"])
+    return _billing(request)
+
+
+class StaffOut(Schema):
+    id: int
+    name: str
+    role: str
+
+
+@router.get("/staff", response=list[StaffOut])
+def staff(request: HttpRequest):
+    """The clinic's staff, to pass a patient or a section to (D-0014)."""
+    people = User.objects.filter(
+        clinic=request.auth.clinic, is_active=True, role__gte=Role.NURSE
+    ).order_by("-role", "first_name", "username")
+    return [StaffOut(id=u.pk, name=u.display_name, role=Role(u.role).label.lower()) for u in people]

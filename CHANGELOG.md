@@ -46,6 +46,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The clinic's test list, with instructions and prices, kept in the admin panel for now. Picking a test copies its instructions into its note.
   - Test results typed in on the test, also after the visit is finished and from a later visit's past visits.
   - Optional starter lists of tests and sets, loaded with the medicines by `load_starter_lists`.
+- Prototype slice 5: billing and hand-off (D-0014, proposed).
+  - Prices on medicines, and a procedure list with instructions and prices (admin panel for now; a starter list without prices). Picking a procedure in a visit or a set links it and copies its instructions.
+  - A visit's bill from the priced medicines, procedures and tests, and an optional consultation fee. Rows without a price are named. Prices are copied when the visit is finished.
+  - Nurses and doctors change the total; a doctor locks it; whoever sees the cost marks the cash collected. A fixed total shows when the rows now add up to something else.
+  - A clinic setting, on the Settings screen with the fee, decides whether nurses see the cost.
+  - Finishing a visit sends the patient to the nurses (all of them or one person, with a message) or straight to the patient, with the bill shown first.
+  - A Tasks screen with the nurse task list: medicines to give, procedures to do and precautions to explain, each ticked by whoever did it. The Tasks tab counts what is waiting.
+  - Anyone on staff can pass the patient, or one section of the visit, to someone else with a message.
+  - A doctor can reopen a visit finished the same day; its token goes back to the doctor.
 
 ### Changed
 - Deleting a special condition or a family history entry now deletes it for good, after a confirmation, and from past visits too (D-0011). A condition that is over is marked ended instead. Entries that were marked removed before are deleted.

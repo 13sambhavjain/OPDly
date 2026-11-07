@@ -10,6 +10,9 @@ from ninja.errors import HttpError
 from accounts.models import Role, User
 from accounts.permissions import allowed_out, can
 from accounts.security import doctor_auth, nurse_auth
+from billing.services import bill_out, fix_prices
+from handoffs import services as handoff_services
+from handoffs.schemas import TaskOut
 from medicines.models import Drug
 from medicines.rules import Facts, clean_visit_values, suggest
 from medicines.schemas import SuggestionOut, suggestion_out
@@ -23,8 +26,10 @@ from . import services
 from .models import Order, TestResult, Visit
 from .schemas import (
     DoseSuggestionsIn,
+    FinishIn,
     PastVisitOut,
     StartVisitIn,
+    TaskIn,
     TestResultIn,
     VisitIn,
     VisitOut,
@@ -37,6 +42,8 @@ PAST_VISITS = 20
 
 # A visit's orders, with any test results.
 ORDERS = Prefetch("orders", queryset=Order.objects.select_related("result__recorded_by"))
+# The current visit's orders also need who did each task and the list prices.
+ORDER_DETAILS = ("result__recorded_by", "done_by", "drug", "procedure", "lab_test")
 
 
 def _past_visit_out(past: Visit, history: PatientHistory) -> PastVisitOut:
@@ -64,20 +71,33 @@ def visit_out(visit: Visit, user: User) -> VisitOut:
         .order_by("-started_at")[:PAST_VISITS]
     )
     history = PatientHistory(visit.patient, clinic)
-    orders = list(visit.orders.select_related("result__recorded_by"))
+    orders = list(visit.orders.select_related(*ORDER_DETAILS))
     return VisitOut(
         id=visit.pk,
         status=visit.status,
         started_at=visit.started_at,
         completed_at=visit.completed_at,
+        handoff=visit.handoff,
+        can_reopen=_can_reopen(visit, user),
         version=visit.version,
         allowed=allowed_out(user),
         token_number=visit.token.number if visit.token else None,
         patient=patient_record_out(visit.patient, clinic),
         content=services.content_out(visit, orders),
         test_results=services.results_out(orders),
+        bill=bill_out(visit, user, orders),
+        handoffs=handoff_services.visit_handoffs(visit, orders),
         past_visits=[_past_visit_out(v, history) for v in past],
     )
+
+
+def _can_reopen(visit: Visit, user: User) -> bool:
+    """A doctor reopens a visit finished on the day it started: one visit covers the
+    patient's stay in the OPD that day (D-0014). A later day needs a new visit."""
+    if visit.status != Visit.Status.COMPLETED or not user.has_role(Role.DOCTOR):
+        return False
+    clinic = visit.patient.clinic
+    return clinic.local_date(visit.started_at) == clinic.local_now().date()
 
 
 def _visit(request: HttpRequest, visit_id: int, for_update: bool = False) -> Visit:
@@ -189,7 +209,8 @@ def discard_visit(request: HttpRequest, visit_id: int):
     if not can(request.auth, "start_visit"):
         raise HttpError(403, "You don't have permission to discard a visit.")
     visit = _visit(request, visit_id, for_update=True)
-    if visit.status != Visit.Status.IN_PROGRESS:
+    # A reopened visit was finished once, so it isn't discarded either.
+    if visit.status != Visit.Status.IN_PROGRESS or visit.completed_at is not None:
         raise HttpError(409, "A finished visit can't be discarded.")
     token = visit.token
     visit.delete()
@@ -221,18 +242,75 @@ def set_test_result(request: HttpRequest, visit_id: int, uid: UUID, data: TestRe
 
 
 @router.post("/{visit_id}/finish", response=VisitOut, auth=doctor_auth)
-def finish_visit(request: HttpRequest, visit_id: int):
+def finish_visit(request: HttpRequest, visit_id: int, data: FinishIn):
+    """Finish the visit and send the patient to the nurses or straight home (requirements §6)."""
+    user = request.auth
+    settings = user.clinic.get_settings()
     visit = _visit(request, visit_id, for_update=True)
     if visit.status != Visit.Status.IN_PROGRESS:
         raise HttpError(409, "This visit is already finished.")
-    missing = services.missing_before_finish(visit, request.auth.clinic.get_settings())
+    missing = services.missing_before_finish(visit, settings)
     if missing:
         raise HttpError(409, f"Fill in before finishing: {', '.join(missing)}.")
+    to_user = None
+    if data.handoff == "nurses":
+        try:
+            to_user = handoff_services.recipient(user.clinic_id, data.to_user_id)
+        except handoff_services.HandoffError as exc:
+            raise HttpError(exc.status, exc.message) from exc
     visit.status = Visit.Status.COMPLETED
     visit.completed_at = timezone.now()
-    visit.doctor = visit.doctor or request.auth
-    visit.save(update_fields=["status", "completed_at", "doctor", "updated_at"])
+    visit.handoff = data.handoff
+    visit.doctor = visit.doctor or user
+    visit.save(update_fields=["status", "completed_at", "handoff", "doctor", "updated_at"])
     if visit.token:
         visit.token.status = Token.Status.DONE
         visit.token.save(update_fields=["status", "updated_at"])
+    fix_prices(visit, settings)
+    if data.handoff == "nurses":
+        handoff_services.hand_off_at_finish(visit, user, to_user, data.message)
+    return visit_out(visit, user)
+
+
+@router.post("/{visit_id}/reopen", response=VisitOut, auth=doctor_auth)
+def reopen_visit(request: HttpRequest, visit_id: int):
+    """Reopen a visit finished today, e.g. when the patient comes back with a report (D-0014).
+
+    Everything in it can be changed again, and the token goes back to "with the
+    doctor". An open hand-off to the nurses stays open, with its tasks as they are.
+    """
+    visit = _visit(request, visit_id, for_update=True)
+    if visit.status != Visit.Status.COMPLETED:
+        raise HttpError(409, "This visit isn't finished.")
+    if not _can_reopen(visit, request.auth):
+        raise HttpError(409, "Only a visit finished today can be reopened.")
+    visit.status = Visit.Status.IN_PROGRESS
+    visit.handoff = Visit.Handoff.NONE
+    visit.save(update_fields=["status", "handoff", "updated_at"])
+    if visit.token and visit.token.status == Token.Status.DONE:
+        visit.token.status = Token.Status.IN_VISIT
+        visit.token.save(update_fields=["status", "updated_at"])
     return visit_out(visit, request.auth)
+
+
+@router.put("/{visit_id}/tasks/{uid}", response=TaskOut)
+def mark_task(request: HttpRequest, visit_id: int, uid: UUID, data: TaskIn):
+    """Mark a medicine given, a procedure done or a precaution explained, or undo it.
+
+    Anyone on staff can, in any visit: it is not writing in the visit (D-0014).
+    """
+    # Locking the visit keeps this from crossing a save of the same rows.
+    visit = _visit(request, visit_id, for_update=True)
+    order = (
+        Order.objects.filter(visit=visit, uid=uid, kind__in=Order.TASK_KINDS)
+        .select_related("done_by")
+        .first()
+    )
+    if order is None:
+        raise HttpError(404, "This row isn't saved in the visit yet.")
+    if data.done and order.done_at is None:
+        order.done_at, order.done_by = timezone.now(), request.auth
+    elif not data.done:
+        order.done_at, order.done_by = None, None
+    order.save(update_fields=["done_at", "done_by", "updated_at"])
+    return handoff_services.task_out(order)

@@ -244,6 +244,7 @@ function StatusBadge({ token }: { token: Token }) {
   return (
     <>
       {labels[token.status] && <Badge variant="secondary">{labels[token.status]}</Badge>}
+      {token.handoff === 'nurses' && <Badge variant="outline">Sent to the nurses</Badge>}
       {token.match === 'new' && <Badge variant="outline">New patient</Badge>}
       {token.match === 'pending' && token.visited_before && (
         <Badge variant="outline">Says visited before</Badge>

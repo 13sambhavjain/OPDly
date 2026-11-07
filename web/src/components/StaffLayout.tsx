@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useLogout, useLogoutOtherDevices, useMe } from '@/lib/auth'
+import { useHandoffs, waitingFor } from '@/lib/handoffs'
 import { cn } from '@/lib/utils'
 
 /** Wraps every staff screen: checks the login, and draws the top bar unless `bare`. */
@@ -21,6 +22,9 @@ export function StaffLayout({ bare = false }: { bare?: boolean }) {
   const navigate = useNavigate()
   const logout = useLogout()
   const logoutOthers = useLogoutOtherDevices()
+  // How many hand-offs wait for this user, shown on the Tasks tab (D-0014).
+  const handoffs = useHandoffs()
+  const waiting = me && handoffs.data ? waitingFor(handoffs.data, me).length : 0
 
   if (isPending) return null
   if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />
@@ -34,6 +38,9 @@ export function StaffLayout({ bare = false }: { bare?: boolean }) {
           <span className="hidden text-sm text-muted-foreground sm:inline">{me.clinic?.name}</span>
           <nav className="ml-2 flex gap-1">
             <NavItem to="/queue">Queue</NavItem>
+            <NavItem to="/tasks" count={waiting}>
+              Tasks
+            </NavItem>
             <NavItem to="/medicines">Medicines</NavItem>
             <NavItem to="/sets">Sets</NavItem>
             <NavItem to="/settings">Settings</NavItem>
@@ -86,18 +93,24 @@ export function StaffLayout({ bare = false }: { bare?: boolean }) {
   )
 }
 
-function NavItem({ to, children }: { to: string; children: string }) {
+function NavItem({ to, count = 0, children }: { to: string; count?: number; children: string }) {
   return (
     <NavLink
       to={to}
+      aria-label={count > 0 ? `${children}, ${count} waiting` : undefined}
       className={({ isActive }) =>
         cn(
-          'rounded-md px-3 py-1.5 text-sm',
+          'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm',
           isActive ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground',
         )
       }
     >
       {children}
+      {count > 0 && (
+        <span className="rounded-full bg-primary px-1.5 text-xs leading-5 font-medium text-primary-foreground tabular-nums">
+          {count}
+        </span>
+      )}
     </NavLink>
   )
 }

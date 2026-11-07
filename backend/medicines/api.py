@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
+from accounts.permissions import can_see_cost
 from accounts.security import doctor_auth, nurse_auth
 
 from .models import DoseRule, Drug
@@ -33,7 +34,8 @@ def list_drugs(request: HttpRequest, include_inactive: bool = False):
     drugs = list(drugs)
     rules = rules_by_drug(drugs, live_only=False)
     banned = banned_matches(drugs, clinic.get_settings())
-    return [drug_out(d, rules[d.pk], banned.get(d.pk)) for d in drugs]
+    prices = can_see_cost(request.auth)
+    return [drug_out(d, rules[d.pk], banned.get(d.pk), prices) for d in drugs]
 
 
 def _drug(request: HttpRequest, drug_id: int) -> Drug:
@@ -49,7 +51,7 @@ def get_drug(request: HttpRequest, drug_id: int):
     rules = rules_by_drug([drug], live_only=False)[drug.pk]
     banned = banned_matches([drug], settings).get(drug.pk)
     return DrugDetailOut(
-        **drug_out(drug, rules, banned).model_dump(),
+        **drug_out(drug, rules, banned, can_see_cost(request.auth)).model_dump(),
         rules=[rule_out(r, settings) for r in rules],
     )
 

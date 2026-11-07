@@ -6,6 +6,7 @@ without a data migration.
 """
 
 from datetime import time
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -374,6 +375,16 @@ class MedicineSettings(BaseModel):
     sample_patients: list[SamplePatient] = Field(default_factory=_default_sample_patients)
 
 
+class BillingSettings(BaseModel):
+    """What the bill adds up, and who sees it (requirements §7)."""
+
+    # Nurses see the bill, change a total the doctor hasn't locked, and mark
+    # the cash collected. Off: only doctors see what a visit costs.
+    nurses_see_cost: bool = True
+    # Added to every visit's bill. Empty: the clinic charges no consultation fee.
+    consultation_fee: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+
+
 class ClinicSettings(BaseModel):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     patient_form: PatientFormSettings = Field(default_factory=PatientFormSettings)
@@ -383,3 +394,4 @@ class ClinicSettings(BaseModel):
     extra_fields: ExtraFieldSettings = Field(default_factory=ExtraFieldSettings)
     lists: ListSettings = Field(default_factory=ListSettings)
     medicines: MedicineSettings = Field(default_factory=MedicineSettings)
+    billing: BillingSettings = Field(default_factory=BillingSettings)

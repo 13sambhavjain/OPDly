@@ -25,3 +25,14 @@ export function todayIso(): string {
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
   return local.toISOString().slice(0, 10)
 }
+
+/** "250.00" -> "₹250", "1250.50" -> "₹1,250.50" */
+export function formatMoney(value: string | number): string {
+  const amount = Number(value)
+  return amount.toLocaleString('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })
+}

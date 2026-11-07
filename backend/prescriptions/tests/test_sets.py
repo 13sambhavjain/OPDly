@@ -6,7 +6,7 @@ import pytest
 from django.core.management import call_command
 
 from accounts.models import Role
-from catalogue.models import LabTest
+from catalogue.models import LabTest, Procedure
 from conftest import ApiClient, make_clinic, make_user
 from medicines.models import Drug
 
@@ -114,3 +114,17 @@ def test_starter_lists_link_sets_to_the_clinics_lists(doctor_client, clinic):
     # Loading again adds nothing.
     call_command("load_starter_lists", clinic.slug, stdout=StringIO())
     assert len(doctor_client.get_json("/sets").data) == len(sets)
+
+
+def test_a_sets_procedure_points_at_the_clinics_procedure(doctor_client, clinic, tablet):
+    dressing = Procedure.objects.create(clinic=clinic, name="Dressing", price=100)
+    body = fever_set(tablet, procedures=[{"name": "Dressing", "procedure_id": dressing.pk}])
+    saved = doctor_client.post_json("/sets", body).data
+    assert saved["procedures"] == [{"name": "Dressing", "note": "", "procedure_id": dressing.pk}]
+
+    theirs = Procedure.objects.create(clinic=make_clinic("other", "Other Clinic"), name="Dressing")
+    body = fever_set(
+        tablet, name="Other", procedures=[{"name": "Dressing", "procedure_id": theirs.pk}]
+    )
+    refused = doctor_client.post_json("/sets", body)
+    assert refused.status_code == 422

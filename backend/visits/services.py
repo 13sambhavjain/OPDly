@@ -1,4 +1,4 @@
-from catalogue.models import LabTest
+from catalogue.models import LabTest, Procedure
 from clinics.fields import FieldError, merge_values, missing_required
 from medicines.models import Drug
 
@@ -6,6 +6,7 @@ from .models import Order, Visit
 from .schemas import (
     MedicineItem,
     OrderItem,
+    ProcedureItem,
     SymptomItem,
     TestItem,
     TestResultOut,
@@ -31,14 +32,16 @@ SECTION_NOTES = (
 MEDICINE_FIELDS = ("dose", "frequency", "timing", "duration")
 
 
-def check_list_ids(clinic_id: int, medicines, tests):
-    """Medicines and tests picked from a list must be on this clinic's list. Raises FieldError."""
-    drug_ids = {m.drug_id for m in medicines if m.drug_id is not None}
-    if Drug.objects.filter(clinic_id=clinic_id, pk__in=drug_ids).count() != len(drug_ids):
-        raise FieldError("A medicine isn't on the clinic's list. Reload the page.")
-    test_ids = {t.lab_test_id for t in tests if t.lab_test_id is not None}
-    if LabTest.objects.filter(clinic_id=clinic_id, pk__in=test_ids).count() != len(test_ids):
-        raise FieldError("A test isn't on the clinic's list. Reload the page.")
+def check_list_ids(clinic_id: int, medicines, tests, procedures=()):
+    """Rows picked from a list must be on this clinic's list. Raises FieldError."""
+    for rows, key, model, what in (
+        (medicines, "drug_id", Drug, "A medicine"),
+        (tests, "lab_test_id", LabTest, "A test"),
+        (procedures, "procedure_id", Procedure, "A procedure"),
+    ):
+        ids = {getattr(r, key) for r in rows if getattr(r, key) is not None}
+        if model.objects.filter(clinic_id=clinic_id, pk__in=ids).count() != len(ids):
+            raise FieldError(f"{what} isn't on the clinic's list. Reload the page.")
 
 
 def results_out(orders: list[Order]) -> list[TestResultOut]:
@@ -83,13 +86,21 @@ def content_out(visit: Visit, orders: list[Order] | None = None) -> VisitContent
             TestItem(uid=o.uid, name=o.name, note=o.note, lab_test_id=o.lab_test_id)
             for o in by_kind[Order.Kind.TEST]
         ],
-        **{
-            section: [OrderItem(uid=o.uid, name=o.name, note=o.note) for o in by_kind[kind]]
-            for section, kind in ORDER_SECTIONS.items()
-            if kind in (Order.Kind.PRECAUTION, Order.Kind.PROCEDURE)
-        },
+        procedures=[
+            ProcedureItem(uid=o.uid, name=o.name, note=o.note, procedure_id=o.procedure_id)
+            for o in by_kind[Order.Kind.PROCEDURE]
+        ],
+        precautions=[
+            OrderItem(uid=o.uid, name=o.name, note=o.note) for o in by_kind[Order.Kind.PRECAUTION]
+        ],
         **{note: getattr(visit, note) for note in SECTION_NOTES},
     )
+
+
+LIST_LINKS = ("drug_id", "lab_test_id", "procedure_id")
+# What a save writes on a row it keeps. A task's done mark and the price
+# copied at finishing aren't part of what the web app sends.
+SAVED_FIELDS = ["kind", "position", "name", "note", *MEDICINE_FIELDS, *LIST_LINKS, "price"]
 
 
 def _save_orders(visit: Visit, data: VisitIn):
@@ -97,18 +108,26 @@ def _save_orders(visit: Visit, data: VisitIn):
     existing = {o.uid: o for o in visit.orders.all()}
     for section, kind in ORDER_SECTIONS.items():
         for position, item in enumerate(getattr(data, section)):
-            order = existing.pop(item.uid, None) or Order(
-                clinic_id=visit.clinic_id, visit=visit, uid=item.uid
-            )
+            order = existing.pop(item.uid, None)
+            is_new = order is None
+            if is_new:
+                order = Order(clinic_id=visit.clinic_id, visit=visit, uid=item.uid)
+            links = tuple(getattr(order, key) for key in LIST_LINKS)
             order.kind = kind
             order.position = position
             order.name = item.name
             order.note = item.note
             for field in MEDICINE_FIELDS:
                 setattr(order, field, getattr(item, field, ""))
-            order.drug_id = getattr(item, "drug_id", None)
-            order.lab_test_id = getattr(item, "lab_test_id", None)
-            order.save()
+            for key in LIST_LINKS:
+                setattr(order, key, getattr(item, key, None))
+            # A row now pointing at another list item loses the price copied for the old one.
+            if links != tuple(getattr(order, key) for key in LIST_LINKS):
+                order.price = None
+            if is_new:
+                order.save()
+            else:
+                order.save(update_fields=[*SAVED_FIELDS, "updated_at"])
     Order.objects.filter(pk__in=[o.pk for o in existing.values()]).delete()
 
 
@@ -124,7 +143,7 @@ def save_content(visit: Visit, data: VisitIn, clinic_settings) -> None:
     symptom_uids = [s.uid for s in data.symptoms]
     if len(uids) != len(set(uids)) or len(symptom_uids) != len(set(symptom_uids)):
         raise FieldError("Two rows have the same ID. Reload the page.")
-    check_list_ids(visit.clinic_id, data.medicines, data.tests)
+    check_list_ids(visit.clinic_id, data.medicines, data.tests, data.procedures)
     visit.extra = merge_values(clinic_settings.extra_fields.visit, visit.extra, data.extra)
     visit.symptoms = [s.model_dump(mode="json") for s in data.symptoms]
     for note in SECTION_NOTES:

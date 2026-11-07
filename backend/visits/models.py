@@ -26,7 +26,16 @@ class Visit(ClinicScoped):
     started_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
     )
+
+    class Handoff(models.TextChoices):
+        NONE = "", "Not yet"
+        NURSES = "nurses", "To the nurses"
+        PATIENT = "patient", "Straight to the patient"
+
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.IN_PROGRESS)
+    # Where the doctor sent the patient on finishing (requirements §6). Empty
+    # while the visit is in progress, also after it is reopened.
+    handoff = models.CharField(max_length=8, choices=Handoff.choices, blank=True, default="")
     # Values of the clinic's visit fields, such as weight and BP (D-0001).
     extra = models.JSONField(default=dict, blank=True)
     # [{"uid", "name", "duration"}], picked from the clinic's symptom list or typed.
@@ -43,6 +52,8 @@ class Visit(ClinicScoped):
     version = models.PositiveIntegerField(default=0)
     started_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # When the doctor last finished the visit. It stays set when the visit is
+    # reopened, so a visit that was ever finished can't be discarded.
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -77,14 +88,32 @@ class Order(ClinicScoped):
     lab_test = models.ForeignKey(
         "catalogue.LabTest", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # Procedures only: the procedure on the clinic's list it was picked from, or empty.
+    procedure = models.ForeignKey(
+        "catalogue.Procedure", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # The list's price, copied when the visit is finished, so a later change to
+    # the list doesn't change this bill. Empty before then: the bill uses the
+    # list's current price (billing.services).
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     # Medicines only. Filled in from the medicine's rules and defaults, and editable.
     dose = models.CharField(max_length=100, blank=True)
     frequency = models.CharField(max_length=100, blank=True)
     timing = models.CharField(max_length=100, blank=True)
     duration = models.CharField(max_length=100, blank=True)
     note = models.CharField(max_length=300, blank=True)
+    # A medicine given, a procedure done or a precaution explained, marked by
+    # whoever did it (the nurse task list, requirements §6). Kept apart from
+    # what the visit's autosave sends, like a test's result.
+    done_at = models.DateTimeField(null=True, blank=True)
+    done_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    # The kinds that become a nurse's tasks. Tests are done outside the clinic's OPD.
+    TASK_KINDS = (Kind.MEDICINE, Kind.PROCEDURE, Kind.PRECAUTION)
 
     class Meta:
         ordering = ["kind", "position"]

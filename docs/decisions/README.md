@@ -19,3 +19,4 @@ An accepted decision is never rewritten. A newer decision supersedes it, and the
 | [D-0011](0011-history-by-reference.md) | Past visits read the patient's history by date, and unfinished visits can be discarded | 2026-11-07 | accepted |
 | [D-0012](0012-medicines-and-dose-rules.md) | The medicine list and how dose rules work | 2026-11-07 | proposed |
 | [D-0013](0013-prescription-sets-and-tests.md) | Prescription sets, the test list and test results | 2026-11-07 | proposed |
+| [D-0014](0014-billing-and-handoff.md) | Billing, hand-off and the nurse task list | 2026-11-08 | proposed |

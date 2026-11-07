@@ -78,6 +78,8 @@ class TokenOut(Schema):
     visited_before: bool | None
     patient: PatientOut | None
     visit_id: int | None
+    # Where the doctor sent the patient on finishing: "nurses", "patient", or empty.
+    handoff: str
     created_at: datetime
     called_at: datetime | None
 

@@ -1,19 +1,31 @@
-import { AlertCircle, ArrowLeft, Check, LoaderCircle, Pencil } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, LoaderCircle, Pencil, RotateCcw, Send } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router'
+import {
+  Link,
+  useBeforeUnload,
+  useBlocker,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EditPatientDialog } from '@/components/EditPatientDialog'
+import { HandoffView } from '@/components/HandoffView'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { BillCard } from '@/components/visit/BillCard'
 import { ConditionsCard } from '@/components/visit/ConditionsCard'
 import { FamilyHistoryCard } from '@/components/visit/FamilyHistoryCard'
 import { FieldInput } from '@/components/visit/FieldInput'
+import { FinishDialog } from '@/components/visit/FinishDialog'
 import { MedicinesSection } from '@/components/visit/MedicinesSection'
+import { PassDialog } from '@/components/visit/PassDialog'
 import { PrescriptionSetsCard } from '@/components/visit/PrescriptionSetsCard'
 import { PatientFieldsCard } from '@/components/visit/PatientFieldsCard'
+import { ProceduresSection } from '@/components/visit/ProceduresSection'
 import { type Column, RowsSection } from '@/components/visit/RowsSection'
 import { TestsSection } from '@/components/visit/TestsSection'
 import { VisitSummary } from '@/components/visit/VisitSummary'
@@ -26,12 +38,11 @@ import {
   type Content,
   fullContent,
   isEmpty,
-  type Order,
   pregnancyText,
   type SaveStatus,
   type Symptom,
   useDiscardVisit,
-  useFinishVisit,
+  useReopenVisit,
   useVisit,
   useVisitDraft,
   useVisitForm,
@@ -46,6 +57,13 @@ export function VisitPage() {
   const { data: me } = useMe()
   const visit = useVisit(visitId)
   const form = useVisitForm()
+  const loaded = Boolean(visit.data && form.data)
+  const { hash } = useLocation()
+
+  // A link to one section, e.g. from the Tasks screen, scrolls to it once the visit shows.
+  useEffect(() => {
+    if (loaded && hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [loaded, hash])
 
   const error = visit.error ?? form.error
   if (error) return <p className="text-destructive">{error.message}</p>
@@ -56,8 +74,8 @@ export function VisitPage() {
   const inProgress = visit.data.status === 'in_progress'
   const editable = allowed.write_visit && inProgress
   const canFinish = atLeast(me.role, 'doctor')
-  // Whoever may start a visit may discard one that isn't finished (D-0011).
-  const canDiscard = allowed.start_visit && inProgress
+  // Whoever may start a visit may discard one that was never finished (D-0011, D-0014).
+  const canDiscard = allowed.start_visit && inProgress && !visit.data.completed_at
 
   return (
     <div className="grid gap-6">
@@ -90,6 +108,11 @@ export function VisitPage() {
                     />
                   </CardAction>
                 )}
+                {visit.data.can_reopen && (
+                  <CardAction>
+                    <ReopenVisit visitId={visit.data.id} />
+                  </CardAction>
+                )}
               </CardHeader>
               <CardContent>
                 <VisitSummary
@@ -104,6 +127,19 @@ export function VisitPage() {
         </div>
 
         <div className="grid gap-6">
+          {visit.data.bill && <BillCard visitId={visitId} bill={visit.data.bill} />}
+          {visit.data.handoffs.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Passed on</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4 divide-y [&>*:not(:first-child)]:pt-4">
+                {visit.data.handoffs.map((handoff) => (
+                  <HandoffView key={handoff.id} handoff={handoff} />
+                ))}
+              </CardContent>
+            </Card>
+          )}
           <ConditionsCard
             visitId={visitId}
             patient={patient}
@@ -142,6 +178,9 @@ function VisitHeader({
   const { patient } = visit
   const ongoing = patient.conditions.filter((c) => !c.ended_on)
   const [editing, setEditing] = useState(false)
+  const [passing, setPassing] = useState(false)
+  const inProgress = visit.status === 'in_progress'
+  const sentTo = { nurses: 'Sent to the nurses', patient: 'Sent to the patient' }[visit.handoff]
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
@@ -155,16 +194,21 @@ function VisitHeader({
           </p>
         </div>
         {visit.token_number && <Badge variant="outline">Token {visit.token_number}</Badge>}
-        <Badge variant={visit.status === 'in_progress' ? 'default' : 'secondary'}>
-          {visit.status === 'in_progress' ? 'In progress' : 'Finished'}
+        <Badge variant={inProgress ? 'default' : 'secondary'}>
+          {inProgress ? (visit.completed_at ? 'Reopened' : 'In progress') : 'Finished'}
         </Badge>
+        {sentTo && <Badge variant="outline">{sentTo}</Badge>}
         {canEdit && (
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
             <Pencil /> Correct details
           </Button>
         )}
+        <Button variant="outline" size="sm" onClick={() => setPassing(true)}>
+          <Send /> Pass to someone
+        </Button>
       </div>
       {editing && <EditPatientDialog patient={patient} onClose={() => setEditing(false)} />}
+      {passing && <PassDialog visitId={visit.id} onClose={() => setPassing(false)} />}
       {ongoing.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {ongoing.map((c) => {
@@ -196,7 +240,6 @@ function VisitEditor({
   canFinish: boolean
   canDiscard: boolean
 }) {
-  const navigate = useNavigate()
   // Fields whose typed text can't be saved yet, with the reason.
   const [problems, setProblems] = useState<Record<string, string>>({})
   const invalid = Object.values(problems)[0] ?? null
@@ -205,7 +248,8 @@ function VisitEditor({
     form.visit_fields,
     invalid,
   )
-  const finish = useFinishVisit(visit.id)
+  // The finish dialog, opened once everything is saved.
+  const [finishing, setFinishing] = useState(false)
   // Set once the visit is discarded, so leaving doesn't try to save it.
   const discarded = useRef(false)
 
@@ -244,24 +288,16 @@ function VisitEditor({
     ),
   )
 
+  // Save first, so the bill and the nurses' tasks are worked out from what's on screen.
   async function finishVisit() {
     if (invalid) return toast.error(invalid)
     if (!(await save())) return toast.error('The visit is not saved yet. Try again.')
-    finish.mutate(undefined, {
-      onSuccess: () => {
-        toast.success('Visit finished')
-        navigate('/queue')
-      },
-    })
+    setFinishing(true)
   }
 
   const symptomColumns: Column<Symptom>[] = [
     { key: 'name', label: 'Symptom', suggestions: form.symptoms },
     { key: 'duration', label: 'Since', placeholder: 'Since (e.g. 3 days)', className: 'w-44' },
-  ]
-  const orderColumns = (label: string): Column<Order>[] => [
-    { key: 'name', label },
-    { key: 'note', label: 'Note', className: 'w-full sm:w-56' },
   ]
 
   return (
@@ -356,13 +392,8 @@ function VisitEditor({
         onRows={set('precautions')}
         onNote={set('precautions_note')}
       />
-      <RowsSection
-        id="procedures"
-        title="Procedures"
+      <ProceduresSection
         rows={draft.procedures}
-        columns={orderColumns('Procedure')}
-        blank={{ name: '', note: '' }}
-        addLabel="Add procedure"
         note={draft.procedures_note}
         onRows={set('procedures')}
         onNote={set('procedures_note')}
@@ -390,7 +421,7 @@ function VisitEditor({
             />
           )}
           {canFinish ? (
-            <Button disabled={finish.isPending || status.kind === 'conflict'} onClick={finishVisit}>
+            <Button disabled={finishing || status.kind === 'conflict'} onClick={finishVisit}>
               Finish visit
             </Button>
           ) : (
@@ -398,7 +429,27 @@ function VisitEditor({
           )}
         </div>
       </div>
+      {finishing && (
+        <FinishDialog visit={visit} onClose={() => setFinishing(false)} />
+      )}
     </>
+  )
+}
+
+/** A doctor reopens a visit finished today, e.g. when the patient is back with a report. */
+function ReopenVisit({ visitId }: { visitId: number }) {
+  const reopen = useReopenVisit(visitId)
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={reopen.isPending}
+      onClick={() =>
+        reopen.mutate(undefined, { onSuccess: () => toast.success('Visit reopened') })
+      }
+    >
+      <RotateCcw /> Reopen visit
+    </Button>
   )
 }
 

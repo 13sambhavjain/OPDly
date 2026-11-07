@@ -23,7 +23,7 @@ def list_sets(request: HttpRequest):
 def _check(request: HttpRequest, data: SetIn, editing: PrescriptionSet | None = None):
     """Do every check before writing anything."""
     clinic = request.auth.clinic
-    check_list_ids(clinic.pk, data.medicines, data.tests)
+    check_list_ids(clinic.pk, data.medicines, data.tests, data.procedures)
     same_name = PrescriptionSet.objects.filter(clinic=clinic).annotate(lower=Lower("name"))
     if editing is not None:
         same_name = same_name.exclude(pk=editing.pk)

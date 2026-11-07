@@ -1,12 +1,14 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from ninja import Field, Schema
 from pydantic import BeforeValidator
 
 from accounts.permissions import AllowedOut
+from billing.schemas import BillOut
 from clinics.fields import FieldValue
+from handoffs.schemas import HandoffOut
 from patients.schemas import ConditionOut, FamilyHistoryOut, PatientRecordOut
 
 NOTE_MAX = 5000
@@ -47,6 +49,11 @@ class TestRow(OrderRow):
     lab_test_id: int | None = None
 
 
+class ProcedureRow(OrderRow):
+    # The procedure on the clinic's list, or None for one typed by hand.
+    procedure_id: int | None = None
+
+
 # In a visit, each row also carries an ID made by the web app when the row is
 # added. It stays the same across saves (D-0009).
 class OrderItem(OrderRow):
@@ -58,6 +65,10 @@ class MedicineItem(MedicineRow):
 
 
 class TestItem(TestRow):
+    uid: UUID
+
+
+class ProcedureItem(ProcedureRow):
     uid: UUID
 
 
@@ -73,7 +84,7 @@ class VisitContent(Schema):
     medicines_note: str = Field(default="", max_length=NOTE_MAX)
     precautions: list[OrderItem] = Field(default_factory=list, max_length=50)
     precautions_note: str = Field(default="", max_length=NOTE_MAX)
-    procedures: list[OrderItem] = Field(default_factory=list, max_length=50)
+    procedures: list[ProcedureItem] = Field(default_factory=list, max_length=50)
     procedures_note: str = Field(default="", max_length=NOTE_MAX)
     tests: list[TestItem] = Field(default_factory=list, max_length=50)
     tests_note: str = Field(default="", max_length=NOTE_MAX)
@@ -107,6 +118,19 @@ class TestResultIn(Schema):
     text: str = Field(default="", max_length=2000)
 
 
+class FinishIn(Schema):
+    """Where the patient goes next (requirements §6). The doctor chooses each time."""
+
+    handoff: Literal["nurses", "patient"] = "patient"
+    # With "nurses": one staff member, or None for every nurse.
+    to_user_id: int | None = None
+    message: Line = Field(default="", max_length=300)
+
+
+class TaskIn(Schema):
+    done: bool
+
+
 class PastVisitOut(Schema):
     id: int
     started_at: datetime
@@ -123,7 +147,13 @@ class VisitOut(Schema):
     id: int
     status: str
     started_at: datetime
+    # When the doctor last finished it. Set on an in-progress visit that was reopened.
     completed_at: datetime | None
+    # Where the doctor sent the patient on finishing: "nurses", "patient", or empty.
+    handoff: str
+    # A doctor can reopen a visit finished today, e.g. when the patient comes
+    # back with a report.
+    can_reopen: bool
     version: int
     # What the logged-in user may do here (D-0010).
     allowed: AllowedOut
@@ -133,4 +163,8 @@ class VisitOut(Schema):
     # Results typed in for the visit's tests. They are kept apart from the
     # content, so they can be added after the visit is finished.
     test_results: list[TestResultOut]
+    # The bill (requirements §7), or None when the user may not see costs.
+    bill: BillOut | None
+    # Who the patient, or a section of the visit, was passed to.
+    handoffs: list[HandoffOut]
     past_visits: list[PastVisitOut]
