@@ -1,5 +1,6 @@
 from catalogue.models import LabTest, Procedure
 from clinics.fields import FieldError, merge_values, missing_required
+from handoffs.services import reopen_handoffs
 from medicines.models import Drug
 
 from .models import Order, Visit
@@ -101,11 +102,19 @@ LIST_LINKS = ("drug_id", "lab_test_id", "procedure_id")
 # What a save writes on a row it keeps. A task's done mark and the price
 # copied at finishing aren't part of what the web app sends.
 SAVED_FIELDS = ["kind", "position", "name", "note", *MEDICINE_FIELDS, *LIST_LINKS, "price"]
+# What a task is about. Changing any of these on a row marked done takes the mark off.
+TASK_FIELDS = ("name", "note", *MEDICINE_FIELDS)
+DONE_FIELDS = ["done_at", "done_by", "changed_after_done"]
 
 
 def _save_orders(visit: Visit, data: VisitIn):
-    """Keep rows that are still there (matched by uid), add new ones, delete the rest."""
+    """Keep rows that are still there (matched by uid), add new ones, delete the rest.
+
+    A task marked done whose row changes is no longer done, and is flagged as
+    changed, so the nurse does it again (D-0014).
+    """
     existing = {o.uid: o for o in visit.orders.all()}
+    undone_kinds = set()
     for section, kind in ORDER_SECTIONS.items():
         for position, item in enumerate(getattr(data, section)):
             order = existing.pop(item.uid, None)
@@ -113,6 +122,7 @@ def _save_orders(visit: Visit, data: VisitIn):
             if is_new:
                 order = Order(clinic_id=visit.clinic_id, visit=visit, uid=item.uid)
             links = tuple(getattr(order, key) for key in LIST_LINKS)
+            before = tuple(getattr(order, field) for field in TASK_FIELDS)
             order.kind = kind
             order.position = position
             order.name = item.name
@@ -124,11 +134,18 @@ def _save_orders(visit: Visit, data: VisitIn):
             # A row now pointing at another list item loses the price copied for the old one.
             if links != tuple(getattr(order, key) for key in LIST_LINKS):
                 order.price = None
+            fields = [*SAVED_FIELDS, "updated_at"]
+            if order.done_at and before != tuple(getattr(order, f) for f in TASK_FIELDS):
+                order.done_at, order.done_by, order.changed_after_done = None, None, True
+                fields += DONE_FIELDS
+                undone_kinds.add(kind)
             if is_new:
                 order.save()
             else:
-                order.save(update_fields=[*SAVED_FIELDS, "updated_at"])
+                order.save(update_fields=fields)
     Order.objects.filter(pk__in=[o.pk for o in existing.values()]).delete()
+    if undone_kinds:
+        reopen_handoffs(visit, undone_kinds)
 
 
 def save_content(visit: Visit, data: VisitIn, clinic_settings) -> None:

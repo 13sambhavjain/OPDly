@@ -109,6 +109,10 @@ class Order(ClinicScoped):
     done_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    # Set when the row was changed after it was marked done, e.g. a new dose
+    # after the visit was reopened. The mark is taken off, so the task is done
+    # again; ticking it clears this.
+    changed_after_done = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

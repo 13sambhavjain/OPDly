@@ -96,6 +96,8 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 - When the visit is done, the doctor sends it either to the nurses or straight to the patient, choosing each time. It can go to every nurse or to one staff member, with a message.
 - **Nurse task list:** medicines to give, procedures to do and precautions to explain, each marked done as it's completed, by whoever did it, also after the visit is finished.
+  - A task whose row changes after it was marked done (a new dose, say) is no longer done, and shows as updated, so it is done again.
+  - Marking a patient done with tasks not ticked asks first, naming them; it can still be done.
 - Anyone on staff can pass the patient, or one section of the visit, to someone else for attention, with a message. It shows on their task list until marked done. It doesn't change who may write in the visit. See [D-0014](decisions/0014-billing-and-handoff.md).
 
 ## 7. Billing

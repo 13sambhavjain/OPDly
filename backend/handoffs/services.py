@@ -35,6 +35,7 @@ def task_out(order: Order) -> TaskOut:
         how=how if order.kind == Order.Kind.MEDICINE else "",
         note=order.note,
         done=order.done_at is not None,
+        changed_after_done=order.changed_after_done,
         done_by=order.done_by.display_name if order.done_by else "",
         done_at=order.done_at,
     )
@@ -72,6 +73,15 @@ def with_people(handoffs):
 
 def visit_handoffs(visit: Visit, orders: list[Order]) -> list[HandoffOut]:
     return [handoff_out(h, orders) for h in with_people(visit.handoffs.all())]
+
+
+def reopen_handoffs(visit: Visit, kinds: set[str]) -> None:
+    """Hand-offs marked done that carry a task of these kinds go back on the Tasks screen,
+    because one of their tasks changed and has to be done again."""
+    sections = [s for s, carried in SECTION_TASKS.items() if kinds & set(carried)]
+    visit.handoffs.filter(section__in=sections).exclude(done_at=None).update(
+        done_at=None, done_by=None
+    )
 
 
 def recipient(clinic_id: int, user_id: int | None) -> User | None:

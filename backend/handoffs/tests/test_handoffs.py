@@ -173,3 +173,41 @@ def test_done_hand_offs_leave_the_list_the_next_day(doctor_client, nurse_client,
     nurse_client.put_json(f"/handoffs/{item['id']}/done", {"done": True})
     travel(OPD_MORNING + timedelta(days=1))
     assert nurse_client.get_json("/handoffs").data == []
+
+
+def test_a_task_changed_after_it_was_done_is_to_do_again(doctor_client, nurse_client, written):
+    finish(doctor_client, written, handoff="nurses")
+    procedures = doctor_client.post_json(
+        "/handoffs", {"visit_id": written["id"], "section": "procedures"}
+    ).data
+    [at_finish] = [h for h in nurse_client.get_json("/handoffs").data if h["at_finish"]]
+    medicine = uid_of(written, "medicines")
+    task(nurse_client, written, medicine)
+    task(nurse_client, written, uid_of(written, "precautions"))
+    for handoff in (at_finish, procedures):
+        nurse_client.put_json(f"/handoffs/{handoff['id']}/done", {"done": True})
+
+    # The patient is back; the doctor reopens the visit and changes the dose.
+    reopened = doctor_client.post_json(f"/visits/{written['id']}/reopen").data
+    content = reopened["content"]
+    content["medicines"][0]["dose"] = "7.5 ml"
+    saved = doctor_client.put_json(
+        f"/visits/{written['id']}", {**content, "version": reopened["version"]}
+    )
+    assert saved.status_code == 200
+
+    found = {h["id"]: h for h in nurse_client.get_json("/handoffs").data}
+    # The hand-off with the changed medicine is back on the list; the other stays done.
+    assert (found[at_finish["id"]]["done"], found[procedures["id"]]["done"]) == (False, True)
+    tasks = {t["name"]: t for t in found[at_finish["id"]]["tasks"]}
+    syrup = tasks["Paracetamol syrup"]
+    assert (syrup["done"], syrup["changed_after_done"], syrup["how"]) == (
+        False,
+        True,
+        "7.5 ml · 1-1-1",
+    )
+    # A task whose row didn't change keeps its mark.
+    assert tasks["Plenty of fluids"]["done"] is True
+
+    ticked = task(nurse_client, written, medicine).data
+    assert (ticked["done"], ticked["changed_after_done"]) == (True, False)

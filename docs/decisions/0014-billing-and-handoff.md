@@ -45,10 +45,11 @@ Requirements §6 and §7 ask for a cost worked out from medicines, procedures an
 
 ### The nurse task list
 - The tasks are the visit's medicines to give, procedures to do and precautions to explain. Tests are done outside the OPD and aren't tasks.
-- Each task is ticked on its row in the visit, with who and when, and can be unticked. Ticks are kept apart from what the visit saves as people type, like test results. A tick doesn't change the visit's content, and a save never clears it.
+- Each task is ticked on its row in the visit, with who and when, and can be unticked. Ticks are kept apart from what the visit saves as people type, like test results. A tick doesn't change the visit's content.
+- If a ticked row changes afterwards (its name, note, dose, how often, when or for how long), usually after the visit is reopened, the tick comes off and the task shows as **updated**, so it is done again as it is now. A hand-off marked done that carries the task goes back on the Tasks screen. Ticking it again clears the flag. A save that leaves the row as it was keeps the tick.
 - Anyone on staff can tick a task, also on a finished visit.
 - The Tasks screen lists what is passed to the logged-in user by name and what is passed to the nurses, oldest first, and what was done today. Doctors see the nurses' list too. The Tasks tab shows how many are waiting for the user. It refreshes every 10 seconds until live updates (roadmap slice 7).
-- A hand-off is marked done by anyone on staff, whether or not every task is ticked. The screen says how many aren't.
+- A hand-off is marked done by anyone on staff. If some of its tasks aren't ticked, the screen asks first and names them; the user cancels or marks it done anyway.
 
 ### Passing a patient or a section
 - Anyone on staff can pass the whole patient, or one section of the visit, to one person or to the nurses, with a message. It appears on their Tasks screen. A section with medicines, procedures or precautions carries its tasks.
@@ -70,6 +71,8 @@ Requirements §6 and §7 ask for a cost worked out from medicines, procedures an
 ## Alternatives considered
 - **Changing each line's price instead of the total:** more precise, but the requirement asks for the total, and lines need quantities first (open below).
 - **Freezing prices when a row is added:** a price corrected on the list during the day wouldn't reach visits in progress.
+- **Keeping a tick when its row changes:** the nurse would never see that the dose changed after giving the old one.
+- **Refusing to mark a hand-off done with tasks unticked:** a patient may refuse an injection, or leave; warnings never block (requirements, principle 4).
 - **A separate task record per hand-off:** tasks would be done twice when a section was passed and then the whole patient. A tick belongs to the row: the medicine was given once.
 - **A "with the nurses" token status:** the queue and the patient's status page would need another state. The Tasks screen shows who is with the nurses.
 - **Making cash collected required before handing off to the nurses:** stricter, but when the nurses collect it, the doctor would have to tick it without taking it.

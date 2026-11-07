@@ -9,12 +9,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-/** Asks before something that can't be undone, such as deleting a history entry. */
+/**
+ * Asks before going ahead, e.g. deleting a history entry (red, the default) or
+ * marking something done that isn't finished (`destructive={false}`).
+ */
 export function ConfirmDialog({
   title,
   children,
   confirmLabel,
   busy = false,
+  destructive = true,
   onConfirm,
   onClose,
 }: {
@@ -22,6 +26,7 @@ export function ConfirmDialog({
   children: ReactNode
   confirmLabel: string
   busy?: boolean
+  destructive?: boolean
   onConfirm: () => void
   onClose: () => void
 }) {
@@ -36,7 +41,11 @@ export function ConfirmDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="destructive" disabled={busy} onClick={onConfirm}>
+          <Button
+            variant={destructive ? 'destructive' : 'default'}
+            disabled={busy}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </DialogFooter>

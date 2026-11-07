@@ -310,7 +310,8 @@ def mark_task(request: HttpRequest, visit_id: int, uid: UUID, data: TaskIn):
         raise HttpError(404, "This row isn't saved in the visit yet.")
     if data.done and order.done_at is None:
         order.done_at, order.done_by = timezone.now(), request.auth
+        order.changed_after_done = False
     elif not data.done:
         order.done_at, order.done_by = None, None
-    order.save(update_fields=["done_at", "done_by", "updated_at"])
+    order.save(update_fields=["done_at", "done_by", "changed_after_done", "updated_at"])
     return handoff_services.task_out(order)

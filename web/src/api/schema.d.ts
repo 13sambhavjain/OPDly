@@ -1863,6 +1863,8 @@ export interface components {
             done_by: string;
             /** Done At */
             done_at: string | null;
+            /** Changed After Done */
+            changed_after_done: boolean;
         };
         /** TestItem */
         TestItem: {

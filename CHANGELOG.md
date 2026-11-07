@@ -53,6 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A clinic setting, on the Settings screen with the fee, decides whether nurses see the cost.
   - Finishing a visit sends the patient to the nurses (all of them or one person, with a message) or straight to the patient, with the bill shown first.
   - A Tasks screen with the nurse task list: medicines to give, procedures to do and precautions to explain, each ticked by whoever did it. The Tasks tab counts what is waiting.
+  - A ticked task whose row changes (a new dose, say) is unticked and shown as updated, and its hand-off comes back on the list. Marking a hand-off done with tasks unticked asks first.
   - Anyone on staff can pass the patient, or one section of the visit, to someone else with a message.
   - A doctor can reopen a visit finished the same day; its token goes back to the doctor.
 

@@ -24,6 +24,8 @@ class TaskOut(Schema):
     done: bool
     done_by: str
     done_at: datetime | None
+    # It was marked done, then its row changed (e.g. a new dose), so it is to do again.
+    changed_after_done: bool
 
 
 class HandoffOut(Schema):

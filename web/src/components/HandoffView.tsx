@@ -1,5 +1,7 @@
 import { Check } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -21,7 +23,12 @@ const GROUPS: { kind: Task['kind']; title: string }[] = [
 export function HandoffView({ handoff, actions }: { handoff: Handoff; actions?: ReactNode }) {
   const markTask = useTaskDone(handoff.visit_id)
   const markDone = useHandoffDone(handoff.visit_id)
-  const open = handoff.tasks.filter((t) => !t.done).length
+  const notTicked = handoff.tasks.filter((t) => !t.done)
+  const open = notTicked.length
+  // Marking done with tasks not ticked asks first (D-0014).
+  const [asking, setAsking] = useState(false)
+  const setDone = (done: boolean) =>
+    markDone.mutate({ id: handoff.id, done }, { onSuccess: () => setAsking(false) })
   const to = handoff.to_user_id === null ? 'the nurses' : handoff.to_name
   const what = handoff.at_finish ? `Sent to ${to}` : `${handoff.section_label}, passed to ${to}`
 
@@ -64,7 +71,17 @@ export function HandoffView({ handoff, actions }: { handoff: Handoff; actions?: 
                   <span className={cn(task.done && 'text-muted-foreground line-through')}>
                     {task.name}
                     {task.how && <span className="text-muted-foreground"> — {task.how}</span>}
+                    {task.changed_after_done && !task.done && (
+                      <Badge variant="outline" className="ml-2 border-amber-400 text-amber-700">
+                        Updated
+                      </Badge>
+                    )}
                   </span>
+                  {task.changed_after_done && !task.done && (
+                    <span className="text-xs text-amber-700">
+                      Changed after it was done. Do it again as it is now.
+                    </span>
+                  )}
                   {task.note && <span className="text-xs text-muted-foreground">{task.note}</span>}
                   {task.done && task.done_at && (
                     <span className="text-xs text-muted-foreground">
@@ -90,7 +107,7 @@ export function HandoffView({ handoff, actions }: { handoff: Handoff; actions?: 
             size="sm"
             variant={handoff.done ? 'ghost' : 'default'}
             disabled={markDone.isPending}
-            onClick={() => markDone.mutate({ id: handoff.id, done: !handoff.done })}
+            onClick={() => (!handoff.done && open > 0 ? setAsking(true) : setDone(!handoff.done))}
           >
             {handoff.done ? (
               'Open again'
@@ -102,6 +119,22 @@ export function HandoffView({ handoff, actions }: { handoff: Handoff; actions?: 
           </Button>
         </div>
       </div>
+      {asking && (
+        <ConfirmDialog
+          title="Mark done with tasks not ticked?"
+          confirmLabel="Mark done anyway"
+          destructive={false}
+          busy={markDone.isPending}
+          onClose={() => setAsking(false)}
+          onConfirm={() => setDone(true)}
+        >
+          <p>
+            Not ticked yet ({open} of {handoff.tasks.length}):{' '}
+            {notTicked.map((t) => t.name).join(', ')}.
+          </p>
+          <p>It moves to "Done today" with them unticked.</p>
+        </ConfirmDialog>
+      )}
     </div>
   )
 }
