@@ -8,5 +8,18 @@ from .models import User
 class UserAdmin(BaseUserAdmin):
     list_display = ("username", "first_name", "last_name", "role", "clinic", "is_active")
     list_filter = ("role", "clinic", "is_active")
-    fieldsets = BaseUserAdmin.fieldsets + (("Clinic", {"fields": ("clinic", "role")}),)
+    fieldsets = BaseUserAdmin.fieldsets + (
+        ("Clinic", {"fields": ("clinic", "role")}),
+        (
+            "On prescriptions",
+            {
+                "fields": (
+                    "print_name",
+                    "qualifications",
+                    "registration_number",
+                    "print_registration",
+                )
+            },
+        ),
+    )
     add_fieldsets = BaseUserAdmin.add_fieldsets + (("Clinic", {"fields": ("clinic", "role")}),)

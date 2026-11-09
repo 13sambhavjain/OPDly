@@ -1,12 +1,16 @@
+import { Printer } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { HandoffView } from '@/components/HandoffView'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BillDetails } from '@/components/visit/BillCard'
+import { PrintDialog } from '@/components/visit/PrintDialog'
 import { useMe } from '@/lib/auth'
 import { formatMoney, genderShort } from '@/lib/format'
 import { type HandoffItem, useHandoffs } from '@/lib/handoffs'
+import { copyLabel, optionsFor, wantsCopy } from '@/lib/printing'
 
 /**
  * The nurses' task list (requirements §6), and anything passed to the
@@ -92,6 +96,9 @@ const ANCHORS: Partial<Record<HandoffItem['section'], string>> = {
 
 function Item({ item }: { item: HandoffItem }) {
   const anchor = ANCHORS[item.section]
+  const [printing, setPrinting] = useState(false)
+  // The doctor asked for a printed copy when sending the patient here (requirements §8).
+  const copyWanted = item.at_finish && wantsCopy(item.patient_copy)
   return (
     <Card className="gap-3">
       <CardHeader>
@@ -115,16 +122,36 @@ function Item({ item }: { item: HandoffItem }) {
         <HandoffView
           handoff={item}
           actions={
-            <Button
-              size="sm"
-              variant="outline"
-              nativeButton={false}
-              render={<Link to={`/visits/${item.visit_id}${anchor ? `#${anchor}` : ''}`} />}
-            >
-              Open visit
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={<Link to={`/visits/${item.visit_id}${anchor ? `#${anchor}` : ''}`} />}
+              >
+                Open visit
+              </Button>
+              {item.at_finish && (
+                <Button size="sm" variant="outline" onClick={() => setPrinting(true)}>
+                  <Printer /> {copyWanted ? "Print patient's copy" : 'Print'}
+                </Button>
+              )}
+              {copyWanted && (
+                <span className="text-xs text-muted-foreground">
+                  {copyLabel(item.patient_copy)}
+                </span>
+              )}
+            </>
           }
         />
+        {printing && (
+          <PrintDialog
+            visitId={item.visit_id}
+            initial={optionsFor(item.patient_copy)}
+            canSeeCost={item.bill !== null}
+            onClose={() => setPrinting(false)}
+          />
+        )}
         {item.bill && (
           <details className="rounded-lg border p-3">
             <summary className="cursor-pointer text-sm font-medium">

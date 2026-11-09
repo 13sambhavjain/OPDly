@@ -39,6 +39,7 @@ def _list_item(handoff: Handoff, request: HttpRequest, today) -> HandoffListItem
         clinic_patient_id=patient.clinic_patient_id,
         for_me=handoff.to_user_id == request.auth.pk,
         bill=bill_out(visit, request.auth, orders) if handoff.at_finish else None,
+        patient_copy=visit.patient_copy,
     )
 
 

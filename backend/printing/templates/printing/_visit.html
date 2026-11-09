@@ -1,0 +1,67 @@
+{# One visit's sections. `rx` marks the medicines with ℞, on the visit being printed. #}
+{% if page.empty %}
+  <section><p class="muted">Nothing was written.</p></section>
+{% endif %}
+{% if page.fields %}
+  <section>
+    <h2>Visit details</h2>
+    <ul class="inline-list">{% for item in page.fields %}<li><span class="muted">{{ item.label }}</span> {{ item.value }}</li>{% endfor %}</ul>
+  </section>
+{% endif %}
+{% if page.symptoms or page.symptoms_note %}
+  <section>
+    <h2>Symptoms</h2>
+    {% if page.symptoms %}<ul class="inline-list">{% for s in page.symptoms %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+    {% if page.symptoms_note %}<p class="note">{{ page.symptoms_note }}</p>{% endif %}
+  </section>
+{% endif %}
+{% if page.notes %}
+  <section>
+    <h2>Analysis and notes</h2>
+    <p class="note">{{ page.notes }}</p>
+  </section>
+{% endif %}
+{% if page.medicines or page.medicines_note %}
+  <section class="rx">
+    <h2>{% if rx %}<span class="rx-mark">℞</span>{% endif %}Medicines</h2>
+    {% if page.medicines %}
+      <table>
+        <thead><tr><th class="num"></th><th>Medicine</th><th>Dose</th><th>How often</th><th>When</th><th>For how long</th></tr></thead>
+        <tbody>
+          {% for m in page.medicines %}
+            <tr>
+              <td class="num">{{ forloop.counter }}.</td>
+              <td>
+                <span class="medicine">{{ m.name }}</span>
+                {% if m.generic %}<br><span class="generic">{{ m.generic }}</span>{% endif %}
+                {% if m.note %}<br><span class="row-note">{{ m.note }}</span>{% endif %}
+              </td>
+              <td>{{ m.dose }}</td>
+              <td>{{ m.frequency }}</td>
+              <td>{{ m.timing }}</td>
+              <td>{{ m.duration }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+    {% if page.medicines_note %}<p class="note">{{ page.medicines_note }}</p>{% endif %}
+  </section>
+{% endif %}
+{% for title, rows, note in page.lists %}
+  {% if rows or note %}
+    <section>
+      <h2>{{ title }}</h2>
+      {% if rows %}
+        <ul class="rows">
+          {% for row in rows %}
+            <li>{{ row.name }}{% if row.note %}<span class="muted">. {{ row.note }}</span>{% endif %}
+              {% if row.result %}<p class="result"><span class="muted">Result:</span> {{ row.result }}</p>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if note %}<p class="note">{{ note }}</p>{% endif %}
+    </section>
+  {% endif %}
+{% endfor %}

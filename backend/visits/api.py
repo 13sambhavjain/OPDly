@@ -78,6 +78,7 @@ def visit_out(visit: Visit, user: User) -> VisitOut:
         started_at=visit.started_at,
         completed_at=visit.completed_at,
         handoff=visit.handoff,
+        patient_copy=visit.patient_copy,
         can_reopen=_can_reopen(visit, user),
         version=visit.version,
         allowed=allowed_out(user),
@@ -243,7 +244,12 @@ def set_test_result(request: HttpRequest, visit_id: int, uid: UUID, data: TestRe
 
 @router.post("/{visit_id}/finish", response=VisitOut, auth=doctor_auth)
 def finish_visit(request: HttpRequest, visit_id: int, data: FinishIn):
-    """Finish the visit and send the patient to the nurses or straight home (requirements §6)."""
+    """Finish the visit and send the patient to the nurses or straight home (requirements §6).
+
+    The doctor also says whether the patient gets a printed copy (§8). The web
+    app prints it straight away when the patient goes home; the nurses see it on
+    their Tasks screen otherwise.
+    """
     user = request.auth
     settings = user.clinic.get_settings()
     visit = _visit(request, visit_id, for_update=True)
@@ -261,8 +267,11 @@ def finish_visit(request: HttpRequest, visit_id: int, data: FinishIn):
     visit.status = Visit.Status.COMPLETED
     visit.completed_at = timezone.now()
     visit.handoff = data.handoff
+    visit.patient_copy = data.patient_copy or Visit.Copy.NOT_CHOSEN
     visit.doctor = visit.doctor or user
-    visit.save(update_fields=["status", "completed_at", "handoff", "doctor", "updated_at"])
+    visit.save(
+        update_fields=["status", "completed_at", "handoff", "patient_copy", "doctor", "updated_at"]
+    )
     if visit.token:
         visit.token.status = Token.Status.DONE
         visit.token.save(update_fields=["status", "updated_at"])
@@ -286,7 +295,8 @@ def reopen_visit(request: HttpRequest, visit_id: int):
         raise HttpError(409, "Only a visit finished today can be reopened.")
     visit.status = Visit.Status.IN_PROGRESS
     visit.handoff = Visit.Handoff.NONE
-    visit.save(update_fields=["status", "handoff", "updated_at"])
+    visit.patient_copy = Visit.Copy.NOT_CHOSEN
+    visit.save(update_fields=["status", "handoff", "patient_copy", "updated_at"])
     if visit.token and visit.token.status == Token.Status.DONE:
         visit.token.status = Token.Status.IN_VISIT
         visit.token.save(update_fields=["status", "updated_at"])

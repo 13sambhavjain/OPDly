@@ -20,3 +20,4 @@ An accepted decision is never rewritten. A newer decision supersedes it, and the
 | [D-0012](0012-medicines-and-dose-rules.md) | The medicine list and how dose rules work | 2026-11-07 | proposed |
 | [D-0013](0013-prescription-sets-and-tests.md) | Prescription sets, the test list and test results | 2026-11-07 | proposed |
 | [D-0014](0014-billing-and-handoff.md) | Billing, hand-off and the nurse task list | 2026-11-08 | proposed |
+| [D-0015](0015-prescription-output.md) | Printed prescriptions and receipts | 2026-11-08 | proposed |

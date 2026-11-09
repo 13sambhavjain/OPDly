@@ -33,4 +33,11 @@ export PGHOST=localhost
 export PGPORT=5432
 export REDIS_PORT=6379
 
+# WeasyPrint (prescription PDFs) loads Pango and its libraries by name. On
+# macOS, dyld looks for them in ./env after the usual places. On Linux the
+# system's Pango is used (see docs/development.md).
+if [ "$(uname -s)" = Darwin ]; then
+  export DYLD_FALLBACK_LIBRARY_PATH="$OPDLY_ENV/tools/lib:/usr/local/lib:/usr/lib"
+fi
+
 export PATH="$OPDLY_ENV/venv/bin:$OPDLY_ENV/tools/bin:$OPDLY_ENV/npm-global/bin:$OPDLY_ENV/bin:$PATH"

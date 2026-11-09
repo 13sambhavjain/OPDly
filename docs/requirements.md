@@ -110,10 +110,13 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 ## 8. Prescription output
 
-- The doctor chooses whether the patient gets a copy, optionally including older records.
-- Output is **A4 print**, or a **PDF download** when no printer is connected.
-- Some fields will be hidden from the patient's copy. Which ones is still to be decided.
-- The doctor's registration number goes on prescriptions and receipts. This is a legal requirement and is tracked in the [pre-release checklist](roadmap.md#pre-release-checklist).
+- When finishing a visit, the doctor chooses whether the patient gets a copy, optionally including older records. Sent straight home, the copy is printed then; sent to the nurses, they print it from the Tasks screen.
+- Output is **A4 print**, or a **PDF download** when no printer is connected. Anyone on staff can print a visit at any time.
+- The **patient's copy** leaves out what the clinic chooses; by default the analysis and notes and the family history. A clinic-defined field can be left off it too. The **full record**, for the clinic, has everything. See [D-0015](decisions/0015-prescription-output.md).
+- The page has the clinic's name and the lines it sets (such as the address), the doctor's name and qualifications, and the patient ID as text and as a QR code. Medicines show their generic names.
+- The doctor's registration number goes on prescriptions and receipts. This is a legal requirement and is tracked in the [pre-release checklist](roadmap.md#pre-release-checklist). Each doctor can choose not to print it.
+- Staff who see the cost can print the bill as a receipt, with the prescription or on its own.
+- Labels on the print are in English for now; Hindi comes later.
 
 ## 9. Importing old records
 
@@ -129,7 +132,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 ## Assumptions for version 1
 
 - The clinic has internet. A basic offline mode is planned for later.
-- Only A4 printing is supported.
+- Only A4 printing is supported. Printing goes through the browser's PDF viewer, or a PDF app on phones that download the PDF.
 - There is one clinic.
 - The screen showing the day's QR code is a staff phone with its own screen lock, operated by nurses or the doctor. It is logged in as staff, so it is never left unlocked where patients can use it. A screen left facing patients on its own (a mounted TV or tablet) would first need a display-only login.
 

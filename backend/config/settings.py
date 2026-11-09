@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "prescriptions",
     "billing",
     "handoffs",
+    "printing",
 ]
 
 MIDDLEWARE = [

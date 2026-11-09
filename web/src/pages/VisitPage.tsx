@@ -1,4 +1,13 @@
-import { AlertCircle, ArrowLeft, Check, LoaderCircle, Pencil, RotateCcw, Send } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  LoaderCircle,
+  Pencil,
+  Printer,
+  RotateCcw,
+  Send,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Link,
@@ -24,6 +33,7 @@ import { FinishDialog } from '@/components/visit/FinishDialog'
 import { MedicinesSection } from '@/components/visit/MedicinesSection'
 import { PassDialog } from '@/components/visit/PassDialog'
 import { PrescriptionSetsCard } from '@/components/visit/PrescriptionSetsCard'
+import { PrintDialog } from '@/components/visit/PrintDialog'
 import { PatientFieldsCard } from '@/components/visit/PatientFieldsCard'
 import { ProceduresSection } from '@/components/visit/ProceduresSection'
 import { type Column, RowsSection } from '@/components/visit/RowsSection'
@@ -31,6 +41,7 @@ import { TestsSection } from '@/components/visit/TestsSection'
 import { VisitSummary } from '@/components/visit/VisitSummary'
 import { atLeast, useMe } from '@/lib/auth'
 import { formatDate } from '@/lib/format'
+import { copyLabel, optionsFor, type PrintOptions, wantsCopy } from '@/lib/printing'
 import { addRows } from '@/lib/sets'
 import {
   type Condition,
@@ -59,6 +70,10 @@ export function VisitPage() {
   const form = useVisitForm()
   const loaded = Boolean(visit.data && form.data)
   const { hash } = useLocation()
+  const navigate = useNavigate()
+  // The print dialog. It lives here, not in the editor, so it stays open when
+  // finishing the visit swaps the editor for the finished view.
+  const [printing, setPrinting] = useState<{ options: PrintOptions; afterFinish: boolean }>()
 
   // A link to one section, e.g. from the Tasks screen, scrolls to it once the visit shows.
   useEffect(() => {
@@ -76,6 +91,9 @@ export function VisitPage() {
   const canFinish = atLeast(me.role, 'doctor')
   // Whoever may start a visit may discard one that was never finished (D-0011, D-0014).
   const canDiscard = allowed.start_visit && inProgress && !visit.data.completed_at
+  // The doctor's choice of a copy, when finishing; otherwise the patient's copy of this visit.
+  const chosenCopy = visit.data.patient_copy
+  const printChosen = () => setPrinting({ options: optionsFor(chosenCopy), afterFinish: false })
 
   return (
     <div className="grid gap-6">
@@ -95,23 +113,28 @@ export function VisitPage() {
               form={form.data}
               canFinish={canFinish}
               canDiscard={canDiscard}
+              onPrint={(options, afterFinish) => setPrinting({ options, afterFinish })}
             />
           ) : (
             <Card>
               <CardHeader>
                 <CardTitle>This visit</CardTitle>
-                {canDiscard && (
-                  <CardAction>
+                <CardAction className="flex flex-wrap justify-end gap-2">
+                  {canDiscard && (
                     <DiscardVisit
                       visit={visit.data}
                       written={!isEmpty(fullContent(visit.data.content))}
                     />
-                  </CardAction>
-                )}
-                {visit.data.can_reopen && (
-                  <CardAction>
-                    <ReopenVisit visitId={visit.data.id} />
-                  </CardAction>
+                  )}
+                  {visit.data.can_reopen && <ReopenVisit visitId={visit.data.id} />}
+                  <Button variant="outline" size="sm" onClick={printChosen}>
+                    <Printer /> Print
+                  </Button>
+                </CardAction>
+                {wantsCopy(visit.data.patient_copy) && (
+                  <p className="text-sm text-muted-foreground">
+                    Patient's copy: {copyLabel(visit.data.patient_copy).toLowerCase()}
+                  </p>
                 )}
               </CardHeader>
               <CardContent>
@@ -161,6 +184,22 @@ export function VisitPage() {
           <PastVisits visit={visit.data} form={form.data} />
         </div>
       </div>
+      {printing && (
+        <PrintDialog
+          visitId={visit.data.id}
+          initial={printing.options}
+          canSeeCost={visit.data.bill !== null}
+          {...(printing.afterFinish && {
+            title: "Print the patient's copy",
+            description: 'The visit is finished. Print the copy now, or save it as a PDF.',
+            closeLabel: 'Back to the queue',
+          })}
+          onClose={() => {
+            setPrinting(undefined)
+            if (printing.afterFinish) navigate('/queue')
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -234,11 +273,14 @@ function VisitEditor({
   form,
   canFinish,
   canDiscard,
+  onPrint,
 }: {
   visit: Visit
   form: VisitForm
   canFinish: boolean
   canDiscard: boolean
+  /** Opens the print dialog; `afterFinish` when the doctor just finished with a copy. */
+  onPrint: (options: PrintOptions, afterFinish: boolean) => void
 }) {
   // Fields whose typed text can't be saved yet, with the reason.
   const [problems, setProblems] = useState<Record<string, string>>({})
@@ -293,6 +335,13 @@ function VisitEditor({
     if (invalid) return toast.error(invalid)
     if (!(await save())) return toast.error('The visit is not saved yet. Try again.')
     setFinishing(true)
+  }
+
+  // The PDF is made from what is saved, so save first here too.
+  async function printVisit() {
+    if (invalid) return toast.error(invalid)
+    if (!(await save())) return toast.error('The visit is not saved yet. Try again.')
+    onPrint(optionsFor('this'), false)
   }
 
   const symptomColumns: Column<Symptom>[] = [
@@ -410,6 +459,9 @@ function VisitEditor({
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background px-4 py-3 sm:mx-0 sm:rounded-lg sm:border">
         <SaveState status={status} onRetry={save} />
         <div className="ml-auto flex items-center gap-3">
+          <Button variant="outline" disabled={status.kind === 'conflict'} onClick={printVisit}>
+            <Printer /> Print
+          </Button>
           {canDiscard && (
             <DiscardVisit
               visit={visit}
@@ -430,7 +482,11 @@ function VisitEditor({
         </div>
       </div>
       {finishing && (
-        <FinishDialog visit={visit} onClose={() => setFinishing(false)} />
+        <FinishDialog
+          visit={visit}
+          onClose={() => setFinishing(false)}
+          onPrint={(copy) => onPrint(optionsFor(copy), true)}
+        />
       )}
     </>
   )

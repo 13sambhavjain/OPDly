@@ -8,3 +8,5 @@ dependencies:
   - postgresql=17
   - redis-server
   - uv
+  # Pango and its libraries, which WeasyPrint draws PDFs with (D-0006).
+  - libpango

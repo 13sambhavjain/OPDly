@@ -32,10 +32,22 @@ class Visit(ClinicScoped):
         NURSES = "nurses", "To the nurses"
         PATIENT = "patient", "Straight to the patient"
 
+    class Copy(models.TextChoices):
+        NOT_CHOSEN = "", "Not chosen yet"
+        NONE = "none", "No copy"
+        THIS = "this", "This visit"
+        LAST = "last", "With the last visit"
+        LAST_3 = "last_3", "With the last 3 visits"
+        ALL = "all", "With every earlier visit"
+
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.IN_PROGRESS)
     # Where the doctor sent the patient on finishing (requirements §6). Empty
     # while the visit is in progress, also after it is reopened.
     handoff = models.CharField(max_length=8, choices=Handoff.choices, blank=True, default="")
+    # The doctor's choice on finishing: whether the patient gets a printed copy,
+    # and which earlier visits go with it (requirements §8). Empty while the
+    # visit is in progress, also after it is reopened.
+    patient_copy = models.CharField(max_length=8, choices=Copy.choices, blank=True, default="")
     # Values of the clinic's visit fields, such as weight and BP (D-0001).
     extra = models.JSONField(default=dict, blank=True)
     # [{"uid", "name", "duration"}], picked from the clinic's symptom list or typed.

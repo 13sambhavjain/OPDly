@@ -1,0 +1,10 @@
+<div class="patient">
+  <dl class="who">
+    <dt>Patient</dt><dd class="name">{{ doc.patient_name }}</dd>
+    <dt>Age, gender</dt><dd>{{ doc.patient_age }}, {{ doc.patient_gender }}</dd>
+    <dt>Patient ID</dt><dd>{{ doc.patient_id }}</dd>
+    {% if doc.patient_place %}<dt>Place</dt><dd>{{ doc.patient_place }}</dd>{% endif %}
+    {% if doc.visit %}<dt>Date</dt><dd>{{ doc.visit.on|date:"j M Y" }}</dd>{% endif %}
+  </dl>
+  <div class="qr"><img src="{{ doc.qr }}" alt="QR code of the patient ID">{{ doc.patient_id }}</div>
+</div>

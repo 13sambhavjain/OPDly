@@ -1,0 +1,13 @@
+<header class="letterhead">
+  <div>
+    <h1>{{ doc.clinic_name }}</h1>
+    {% if doc.header_lines %}<p class="lines">{% for line in doc.header_lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
+  </div>
+  {% if doc.doctor %}
+    <div class="doctor">
+      <p class="name">{{ doc.doctor.name }}</p>
+      {% if doc.doctor.qualifications %}<p>{{ doc.doctor.qualifications }}</p>{% endif %}
+      {% if doc.doctor.registration %}<p>{{ doc.doctor.registration }}</p>{% endif %}
+    </div>
+  {% endif %}
+</header>

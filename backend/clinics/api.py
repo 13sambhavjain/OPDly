@@ -12,7 +12,15 @@ from billing.schemas import money
 from patients.models import Relation
 from patients.schemas import RelationName
 
-from .settings_schema import ConditionDef, FieldDef, PermissionSettings, RoleName
+from .settings_schema import (
+    COPY_PARTS,
+    ConditionDef,
+    CopyPart,
+    FieldDef,
+    PatientCopySettings,
+    PermissionSettings,
+    RoleName,
+)
 
 router = Router(tags=["clinic"], auth=nurse_auth)
 
@@ -140,6 +148,75 @@ def set_billing_settings(request: HttpRequest, data: BillingSettingsIn):
         raise HttpError(422, str(exc)) from exc
     clinic.save(update_fields=["settings"])
     return _billing(request)
+
+
+class CopyPartOut(Schema):
+    part: CopyPart
+    label: str
+    # On the patient's copy.
+    shown: bool
+    default: bool
+
+
+class PrintSettingsOut(Schema):
+    header_lines: list[str]
+    footer: str
+    patient_copy: list[CopyPartOut]
+
+
+class PrintSettingsIn(Schema):
+    # Under the clinic's name, e.g. the address and phone. Empty lines are dropped.
+    header_lines: list[str] = Field(default_factory=list, max_length=4)
+    footer: str = Field(default="", max_length=300)
+    # Only the parts to change; the others keep their current setting.
+    patient_copy: dict[CopyPart, bool] = Field(default_factory=dict)
+
+
+def _printing(clinic) -> PrintSettingsOut:
+    current = clinic.get_settings().printing
+    fields = PatientCopySettings.model_fields
+    return PrintSettingsOut(
+        header_lines=current.header_lines,
+        footer=current.footer,
+        patient_copy=[
+            CopyPartOut(
+                part=part,
+                label=fields[part].description or part,
+                shown=getattr(current.patient_copy, part),
+                default=fields[part].default,
+            )
+            for part in COPY_PARTS
+        ],
+    )
+
+
+@router.get("/printing", response=PrintSettingsOut)
+def printing_settings(request: HttpRequest):
+    """The letterhead, the footer, and what the patient's copy shows (requirements §8)."""
+    return _printing(request.auth.clinic)
+
+
+@router.put("/printing", response=PrintSettingsOut, auth=doctor_auth)
+def set_printing_settings(request: HttpRequest, data: PrintSettingsIn):
+    clinic = request.auth.clinic
+    settings = dict(clinic.settings)
+    current = settings.get("printing", {})
+    settings["printing"] = {
+        **current,
+        "header_lines": data.header_lines,
+        "footer": data.footer,
+        "patient_copy": {**current.get("patient_copy", {}), **data.patient_copy},
+    }
+    try:
+        clinic.settings = settings
+        tidy = clinic.get_settings().printing
+    except ValidationError as exc:
+        raise HttpError(422, str(exc)) from exc
+    # Stored as tidied: blank lines dropped, spaces trimmed.
+    settings["printing"]["header_lines"] = tidy.header_lines
+    settings["printing"]["footer"] = tidy.footer
+    clinic.save(update_fields=["settings"])
+    return _printing(clinic)
 
 
 class StaffOut(Schema):

@@ -127,6 +127,8 @@ class FieldDef(BaseModel):
     max_value: float | None = None
     # A built-in calculation shown with a date. New calculations need a code change.
     calculation: Literal["pregnancy"] | None = None
+    # Printed on the patient's copy (requirements §8). The full record prints every field.
+    on_patient_copy: bool = True
 
     @model_validator(mode="after")
     def consistent(self):
@@ -385,6 +387,60 @@ class BillingSettings(BaseModel):
     consultation_fee: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
 
 
+class PatientCopySettings(BaseModel):
+    """The parts of a visit printed on the patient's copy (requirements §8).
+
+    The full record, printed for the clinic, has every part. Each description
+    is the label the settings screen shows.
+    """
+
+    visit_fields: bool = Field(default=True, description="Visit details, such as weight and BP")
+    patient_fields: bool = Field(default=True, description="Patient fields, such as blood group")
+    conditions: bool = Field(default=True, description="Special conditions, such as allergies")
+    family_history: bool = Field(default=False, description="Family history")
+    symptoms: bool = Field(default=True, description="Symptoms")
+    notes: bool = Field(default=False, description="Analysis and notes")
+    medicines: bool = Field(default=True, description="Medicines")
+    precautions: bool = Field(default=True, description="Precautions")
+    procedures: bool = Field(default=True, description="Procedures")
+    tests: bool = Field(default=True, description="Tests")
+    test_results: bool = Field(default=True, description="Test results")
+    section_notes: bool = Field(default=True, description="The note under each section")
+
+
+CopyPart = Literal[
+    "visit_fields",
+    "patient_fields",
+    "conditions",
+    "family_history",
+    "symptoms",
+    "notes",
+    "medicines",
+    "precautions",
+    "procedures",
+    "tests",
+    "test_results",
+    "section_notes",
+]
+COPY_PARTS: tuple[CopyPart, ...] = tuple(PatientCopySettings.model_fields)  # type: ignore[assignment]
+
+
+class PrintSettings(BaseModel):
+    """The clinic's printed prescriptions and receipts (requirements §8)."""
+
+    # Under the clinic's name at the top of each print, e.g. the address and phone.
+    header_lines: list[str] = Field(default_factory=list, max_length=4)
+    # At the end of each print, e.g. "Bring this slip to your next visit."
+    footer: str = Field(default="", max_length=300)
+    patient_copy: PatientCopySettings = Field(default_factory=PatientCopySettings)
+
+    @model_validator(mode="after")
+    def tidy(self):
+        self.header_lines = [line.strip()[:120] for line in self.header_lines if line.strip()]
+        self.footer = self.footer.strip()
+        return self
+
+
 class ClinicSettings(BaseModel):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     patient_form: PatientFormSettings = Field(default_factory=PatientFormSettings)
@@ -395,3 +451,4 @@ class ClinicSettings(BaseModel):
     lists: ListSettings = Field(default_factory=ListSettings)
     medicines: MedicineSettings = Field(default_factory=MedicineSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
+    printing: PrintSettings = Field(default_factory=PrintSettings)

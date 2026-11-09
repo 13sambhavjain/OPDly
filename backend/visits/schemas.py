@@ -118,13 +118,22 @@ class TestResultIn(Schema):
     text: str = Field(default="", max_length=2000)
 
 
+# Whether the patient gets a printed copy, and which earlier visits go with it
+# (requirements §8): none, this visit only, or with the last, the last 3 or every
+# earlier visit.
+CopyChoice = Literal["none", "this", "last", "last_3", "all"]
+
+
 class FinishIn(Schema):
-    """Where the patient goes next (requirements §6). The doctor chooses each time."""
+    """Where the patient goes next (requirements §6), and whether they get a printed
+    copy (§8). The doctor chooses each time."""
 
     handoff: Literal["nurses", "patient"] = "patient"
     # With "nurses": one staff member, or None for every nurse.
     to_user_id: int | None = None
     message: Line = Field(default="", max_length=300)
+    # None: not chosen (a client that doesn't ask).
+    patient_copy: CopyChoice | None = None
 
 
 class TaskIn(Schema):
@@ -151,6 +160,8 @@ class VisitOut(Schema):
     completed_at: datetime | None
     # Where the doctor sent the patient on finishing: "nurses", "patient", or empty.
     handoff: str
+    # The doctor's choice on finishing (a CopyChoice), or empty while in progress.
+    patient_copy: str
     # A doctor can reopen a visit finished today, e.g. when the patient comes
     # back with a report.
     can_reopen: bool

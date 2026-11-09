@@ -3,12 +3,12 @@ from typing import Literal
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.http import HttpRequest
 from django.middleware.csrf import get_token
-from ninja import Router, Schema, Status
+from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 from ninja.utils import check_csrf
 
 from .models import Role, User
-from .security import nurse_auth
+from .security import doctor_auth, nurse_auth
 
 router = Router(tags=["auth"])
 
@@ -84,3 +84,52 @@ def logout_other_devices(request: HttpRequest):
     user.save(update_fields=["session_epoch"])
     update_session_auth_hash(request, user)
     return Status(204, None)
+
+
+class PrintDetailsOut(Schema):
+    """A doctor's details on prescriptions and receipts (requirements §8)."""
+
+    # As typed. Empty: "Dr." and the user's name are printed.
+    print_name: str
+    # What is printed.
+    name_on_prints: str
+    qualifications: str
+    registration_number: str
+    # The doctor's choice. The law requires the number, so it is printed by default.
+    print_registration: bool
+
+
+class PrintDetailsIn(Schema):
+    print_name: str = Field(default="", max_length=100)
+    qualifications: str = Field(default="", max_length=150)
+    registration_number: str = Field(default="", max_length=60)
+    print_registration: bool = True
+
+
+def _print_details(user: User) -> PrintDetailsOut:
+    return PrintDetailsOut(
+        print_name=user.print_name,
+        name_on_prints=user.name_on_prints,
+        qualifications=user.qualifications,
+        registration_number=user.registration_number,
+        print_registration=user.print_registration,
+    )
+
+
+@router.get("/me/print-details", response=PrintDetailsOut, auth=doctor_auth)
+def print_details(request: HttpRequest):
+    return _print_details(request.auth)
+
+
+@router.put("/me/print-details", response=PrintDetailsOut, auth=doctor_auth)
+def set_print_details(request: HttpRequest, data: PrintDetailsIn):
+    """The logged-in doctor's own details. Each doctor fills in their own."""
+    user: User = request.auth
+    user.print_name = " ".join(data.print_name.split())
+    user.qualifications = " ".join(data.qualifications.split())
+    user.registration_number = " ".join(data.registration_number.split())
+    user.print_registration = data.print_registration
+    user.save(
+        update_fields=["print_name", "qualifications", "registration_number", "print_registration"]
+    )
+    return _print_details(user)

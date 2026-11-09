@@ -60,6 +60,8 @@ class HandoffListItem(HandoffOut):
     for_me: bool
     # When the doctor sent the patient to the nurses: the bill, if the user may see costs.
     bill: BillOut | None
+    # The doctor's choice of a printed copy for the patient, or empty (visits.schemas.CopyChoice).
+    patient_copy: str
 
 
 class HandoffIn(Schema):

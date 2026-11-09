@@ -10,6 +10,7 @@ from handoffs.api import router as handoffs_router
 from medicines.api import router as medicines_router
 from patients.api import router as patients_router
 from prescriptions.api import router as sets_router
+from printing.api import router as printing_router
 from queues.api import public_router
 from queues.api import router as queue_router
 from queues.services import QueueError
@@ -28,6 +29,7 @@ api.add_router("/catalogue", catalogue_router)
 api.add_router("/sets", sets_router)
 api.add_router("/billing", billing_router)
 api.add_router("/handoffs", handoffs_router)
+api.add_router("/printing", printing_router)
 
 
 @api.exception_handler(QueueError)

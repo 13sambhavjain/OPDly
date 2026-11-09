@@ -119,6 +119,14 @@ class Command(BaseCommand):
                 },
                 # A made-up fee, so the bill shows one.
                 "billing": {"consultation_fee": "200"},
+                # A made-up letterhead and footer for printed prescriptions.
+                "printing": {
+                    "header_lines": [
+                        "12 Station Road, Rampur",
+                        "Phone 00000 00000 · OPD 9 am to 1 pm, 5 to 8 pm",
+                    ],
+                    "footer": "Bring this slip to your next visit.",
+                },
             },
         )
         facility = Facility.objects.create(clinic=clinic, name="Main building")
@@ -133,6 +141,10 @@ class Command(BaseCommand):
         queue = Queue.objects.create(clinic=clinic, location=room, service="OPD")
 
         doctor = self._user(clinic, "doctor", Role.DOCTOR, "Demo", "Doctor")
+        # Made-up details for the prescription's letterhead.
+        doctor.qualifications = "MBBS, MD (Medicine)"
+        doctor.registration_number = "DEMO 00000"
+        doctor.save(update_fields=["qualifications", "registration_number"])
         self._user(clinic, "nurse", Role.NURSE, "Demo", "Nurse")
         self._user(clinic, "shared", Role.NURSE, "Shared", "nurse device")
         if not User.objects.filter(username="admin").exists():
@@ -415,6 +427,8 @@ class Command(BaseCommand):
             started_by=doctor,
             status=Visit.Status.COMPLETED,
             handoff=Visit.Handoff.NURSES,
+            # The doctor asked for a printed copy, so the Tasks screen offers to print it.
+            patient_copy=Visit.Copy.THIS,
             symptoms=[{"uid": str(uuid.uuid4()), "name": "Fever", "duration": "2 days"}],
             notes="Viral fever likely. Cut on the left palm, cleaned.",
             completed_at=timezone.now(),

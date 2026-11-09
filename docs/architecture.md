@@ -53,7 +53,7 @@ flowchart LR
    - The scan uploads to S3 through a signed link.
    - The backend queues a job, and the extraction service returns suggested fields.
    - The doctor confirms or edits each field. The scan stays attached and marked external.
-4. **Prescription output:** the backend renders an A4 PDF to print or download.
+4. **Prescription output:** the backend renders an A4 PDF to print or download, leaving out of the patient's copy what the clinic chooses ([D-0015](decisions/0015-prescription-output.md)). It isn't stored.
 
 ## Environments
 - **Local:** native processes from the contained `./env` folder: PostgreSQL, Redis, the backend and the extraction service, with moto standing in for S3, SQS and DynamoDB ([D-0007](decisions/0007-local-dev-environment.md), [development](development.md)).

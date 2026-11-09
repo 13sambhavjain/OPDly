@@ -109,6 +109,69 @@
         ]
       }
     },
+    "/api/auth/me/print-details": {
+      "get": {
+        "operationId": "accounts_api_print_details",
+        "summary": "Print Details",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintDetailsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "accounts_api_set_print_details",
+        "summary": "Set Print Details",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintDetailsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The logged-in doctor's own details. Each doctor fills in their own.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintDetailsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/clinic/visit-form": {
       "get": {
         "operationId": "clinics_api_visit_form",
@@ -259,6 +322,69 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BillingSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clinic/printing": {
+      "get": {
+        "operationId": "clinics_api_printing_settings",
+        "summary": "Printing Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintSettingsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The letterhead, the footer, and what the patient's copy shows (requirements §8).",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_printing_settings",
+        "summary": "Set Printing Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintSettingsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintSettingsIn"
               }
             }
           },
@@ -1484,7 +1610,7 @@
             }
           }
         },
-        "description": "Finish the visit and send the patient to the nurses or straight home (requirements §6).",
+        "description": "Finish the visit and send the patient to the nurses or straight home (requirements §6).\n\nThe doctor also says whether the patient gets a printed copy (§8). The web\napp prints it straight away when the patient goes home; the nurses see it on\ntheir Tasks screen otherwise.",
         "tags": [
           "visits"
         ],
@@ -2271,6 +2397,107 @@
           }
         ]
       }
+    },
+    "/api/printing/visits/{visit_id}": {
+      "get": {
+        "operationId": "printing_api_print_visit",
+        "summary": "Print Visit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "default": "patient_copy",
+              "enum": [
+                "patient_copy",
+                "full_record"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "earlier",
+            "schema": {
+              "default": "none",
+              "enum": [
+                "none",
+                "last",
+                "last_3",
+                "all"
+              ],
+              "title": "Earlier",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "prescription",
+            "schema": {
+              "default": true,
+              "title": "Prescription",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "receipt",
+            "schema": {
+              "default": false,
+              "title": "Receipt",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "schema": {
+              "default": false,
+              "title": "Download",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "output",
+            "schema": {
+              "default": "pdf",
+              "title": "Output",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "A visit as an A4 PDF to print or download (requirements §8).\n\n- `kind`: the patient's copy, without what the clinic hides from it, or the\n  full record for the clinic.\n- `earlier`: earlier finished visits to add, newest first.\n- `receipt`: add the bill as a receipt, for staff who see the cost.\n- `download`: save it instead of opening it in the browser.\n- `output=html`: the same page as HTML, to check what it holds.\n\nAnyone on staff can print, in any state: an unfinished visit says so on the page.",
+        "tags": [
+          "printing"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2353,6 +2580,69 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "PrintDetailsOut": {
+        "description": "A doctor's details on prescriptions and receipts (requirements §8).",
+        "properties": {
+          "print_name": {
+            "title": "Print Name",
+            "type": "string"
+          },
+          "name_on_prints": {
+            "title": "Name On Prints",
+            "type": "string"
+          },
+          "qualifications": {
+            "title": "Qualifications",
+            "type": "string"
+          },
+          "registration_number": {
+            "title": "Registration Number",
+            "type": "string"
+          },
+          "print_registration": {
+            "title": "Print Registration",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "print_name",
+          "name_on_prints",
+          "qualifications",
+          "registration_number",
+          "print_registration"
+        ],
+        "title": "PrintDetailsOut",
+        "type": "object"
+      },
+      "PrintDetailsIn": {
+        "properties": {
+          "print_name": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Print Name",
+            "type": "string"
+          },
+          "qualifications": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Qualifications",
+            "type": "string"
+          },
+          "registration_number": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Registration Number",
+            "type": "string"
+          },
+          "print_registration": {
+            "default": true,
+            "title": "Print Registration",
+            "type": "boolean"
+          }
+        },
+        "title": "PrintDetailsIn",
         "type": "object"
       },
       "ConditionDef": {
@@ -2469,6 +2759,11 @@
               }
             ],
             "title": "Calculation"
+          },
+          "on_patient_copy": {
+            "default": true,
+            "title": "On Patient Copy",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2731,6 +3026,120 @@
           "nurses_see_cost"
         ],
         "title": "BillingSettingsIn",
+        "type": "object"
+      },
+      "CopyPartOut": {
+        "properties": {
+          "part": {
+            "enum": [
+              "visit_fields",
+              "patient_fields",
+              "conditions",
+              "family_history",
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests",
+              "test_results",
+              "section_notes"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "boolean"
+          },
+          "default": {
+            "type": "boolean",
+            "title": "Default"
+          }
+        },
+        "required": [
+          "part",
+          "label",
+          "shown",
+          "default"
+        ],
+        "title": "CopyPartOut",
+        "type": "object"
+      },
+      "PrintSettingsOut": {
+        "properties": {
+          "header_lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Header Lines",
+            "type": "array"
+          },
+          "footer": {
+            "title": "Footer",
+            "type": "string"
+          },
+          "patient_copy": {
+            "items": {
+              "$ref": "#/components/schemas/CopyPartOut"
+            },
+            "title": "Patient Copy",
+            "type": "array"
+          }
+        },
+        "required": [
+          "header_lines",
+          "footer",
+          "patient_copy"
+        ],
+        "title": "PrintSettingsOut",
+        "type": "object"
+      },
+      "PrintSettingsIn": {
+        "properties": {
+          "header_lines": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Header Lines",
+            "type": "array"
+          },
+          "footer": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Footer",
+            "type": "string"
+          },
+          "patient_copy": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "enum": [
+                "visit_fields",
+                "patient_fields",
+                "conditions",
+                "family_history",
+                "symptoms",
+                "notes",
+                "medicines",
+                "precautions",
+                "procedures",
+                "tests",
+                "test_results",
+                "section_notes"
+              ]
+            },
+            "title": "Patient Copy",
+            "type": "object"
+          }
+        },
+        "title": "PrintSettingsIn",
         "type": "object"
       },
       "StaffOut": {
@@ -4662,6 +5071,10 @@
             "title": "Handoff",
             "type": "string"
           },
+          "patient_copy": {
+            "title": "Patient Copy",
+            "type": "string"
+          },
           "can_reopen": {
             "title": "Can Reopen",
             "type": "boolean"
@@ -4728,6 +5141,7 @@
           "started_at",
           "completed_at",
           "handoff",
+          "patient_copy",
           "can_reopen",
           "version",
           "allowed",
@@ -4983,7 +5397,7 @@
         "type": "object"
       },
       "FinishIn": {
-        "description": "Where the patient goes next (requirements §6). The doctor chooses each time.",
+        "description": "Where the patient goes next (requirements §6), and whether they get a printed\ncopy (§8). The doctor chooses each time.",
         "properties": {
           "handoff": {
             "default": "patient",
@@ -5010,6 +5424,24 @@
             "maxLength": 300,
             "title": "Message",
             "type": "string"
+          },
+          "patient_copy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "this",
+                  "last",
+                  "last_3",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Copy"
           }
         },
         "title": "FinishIn",
@@ -6075,6 +6507,10 @@
                 "type": "null"
               }
             ]
+          },
+          "patient_copy": {
+            "title": "Patient Copy",
+            "type": "string"
           }
         },
         "required": [
@@ -6099,7 +6535,8 @@
           "patient_gender",
           "clinic_patient_id",
           "for_me",
-          "bill"
+          "bill",
+          "patient_copy"
         ],
         "title": "HandoffListItem",
         "type": "object"

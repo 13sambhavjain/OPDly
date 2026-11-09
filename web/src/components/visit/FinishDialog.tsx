@@ -12,21 +12,40 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { BillDetails } from '@/components/visit/BillCard'
 import { RecipientSelect } from '@/components/visit/PassDialog'
 import { formatMoney } from '@/lib/format'
+import {
+  COPY_CHOICES,
+  type CopyChoice,
+  rememberCopy,
+  rememberedCopy,
+  wantsCopy,
+} from '@/lib/printing'
 import { useFinishVisit, type Visit } from '@/lib/visit'
 import { cn } from '@/lib/utils'
 
 type Where = 'nurses' | 'patient'
 
 /**
- * Finishing a visit (requirements §6, §7): the bill, with the cash marked
- * collected if the doctor took it, and where the patient goes next. The
- * doctor chooses each time; the nurses are offered first when there is
- * something for them to give, do or explain.
+ * Finishing a visit (requirements §6, §7, §8): the bill, with the cash marked
+ * collected if the doctor took it, where the patient goes next, and whether
+ * they get a printed copy. The doctor chooses each time; the nurses are offered
+ * first when there is something for them to give, do or explain.
+ *
+ * A patient going straight home with a copy: `onPrint` opens the print dialog
+ * on the finished visit. Sent to the nurses, they print it from the Tasks screen.
  */
-export function FinishDialog({ visit, onClose }: { visit: Visit; onClose: () => void }) {
+export function FinishDialog({
+  visit,
+  onClose,
+  onPrint,
+}: {
+  visit: Visit
+  onClose: () => void
+  onPrint: (copy: CopyChoice) => void
+}) {
   const navigate = useNavigate()
   const finish = useFinishVisit(visit.id)
   const content = visit.content
@@ -37,17 +56,27 @@ export function FinishDialog({ visit, onClose }: { visit: Visit; onClose: () => 
   const [where, setWhere] = useState<Where>(tasks > 0 ? 'nurses' : 'patient')
   const [toUser, setToUser] = useState<number | null>(null)
   const [message, setMessage] = useState('')
+  // The doctor's usual choice on this device.
+  const [copy, setCopy] = useState<CopyChoice>(rememberedCopy)
   const { bill } = visit
+  const printNow = where === 'patient' && wantsCopy(copy)
 
   function submit() {
+    rememberCopy(copy)
     finish.mutate(
-      { handoff: where, to_user_id: where === 'nurses' ? toUser : null, message },
+      {
+        handoff: where,
+        to_user_id: where === 'nurses' ? toUser : null,
+        message,
+        patient_copy: copy,
+      },
       {
         onSuccess: () => {
           toast.success(
             where === 'nurses' ? 'Visit finished, sent to the nurses' : 'Visit finished',
           )
-          navigate('/queue')
+          if (printNow) onPrint(copy)
+          else navigate('/queue')
         },
       },
     )
@@ -118,6 +147,26 @@ export function FinishDialog({ visit, onClose }: { visit: Visit; onClose: () => 
               )}
             </div>
           )}
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="finish-copy">Patient's copy</Label>
+            <NativeSelect
+              id="finish-copy"
+              value={copy}
+              onChange={(e) => setCopy(e.target.value as CopyChoice)}
+            >
+              {COPY_CHOICES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </NativeSelect>
+            {where === 'nurses' && wantsCopy(copy) && (
+              <p className="text-xs text-muted-foreground">
+                The nurses print it from their Tasks screen.
+              </p>
+            )}
+          </div>
         </div>
 
         <DialogFooter>
@@ -125,7 +174,11 @@ export function FinishDialog({ visit, onClose }: { visit: Visit; onClose: () => 
             Cancel
           </Button>
           <Button disabled={finish.isPending} onClick={submit}>
-            {where === 'nurses' ? 'Finish and send to the nurses' : 'Finish visit'}
+            {where === 'nurses'
+              ? 'Finish and send to the nurses'
+              : printNow
+                ? 'Finish and print'
+                : 'Finish visit'}
           </Button>
         </DialogFooter>
       </DialogContent>

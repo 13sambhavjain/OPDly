@@ -9,7 +9,7 @@ macOS or Linux (on Windows, use WSL), `git`, `curl` and a POSIX shell.
 ```sh
 sh scripts/bootstrap-env.sh
 ```
-This downloads micromamba and installs Node.js 24, PostgreSQL 17, Redis, uv and Python 3.14.7 into `./env`. It then creates the local database (role and database `opdly`) and starts PostgreSQL and Redis. It is safe to re-run.
+This downloads micromamba and installs Node.js 24, PostgreSQL 17, Redis, uv, Pango (which draws the prescription PDFs) and Python 3.14.7 into `./env`. It then creates the local database (role and database `opdly`) and starts PostgreSQL and Redis. It is safe to re-run.
 
 Then copy the local settings, and install the Python and web dependencies:
 ```sh
@@ -24,7 +24,7 @@ uv sync
 ```sh
 source scripts/env.sh
 ```
-This puts the tools in `./env` first on your `PATH` and keeps all caches inside `./env`.
+This puts the tools in `./env` first on your `PATH` and keeps all caches inside `./env`. On macOS it also points `DYLD_FALLBACK_LIBRARY_PATH` at `./env`, where WeasyPrint finds Pango. On Linux, WeasyPrint uses the system's Pango instead (for example `apt install libpango-1.0-0`); this hasn't been tried yet.
 
 ## Databases
 ```sh
@@ -43,6 +43,13 @@ cd web && npm run dev                       # web app on localhost:5173
 ```
 Open http://localhost:5173. The web dev server forwards `/api`, `/admin` and `/static` to the backend, so the browser sees one origin and the session and CSRF cookies work as they will in production.
 
+To run a second pair beside the first, give each its own port:
+```sh
+cd backend && python manage.py runserver 8001
+cd web && OPDLY_WEB_PORT=5174 OPDLY_BACKEND=http://localhost:8001 npm run dev
+```
+The web dev server stops with an error when its port is taken, rather than moving to another one.
+
 ## Demo data
 ```sh
 cd backend && python manage.py seed_demo           # first time
@@ -50,7 +57,7 @@ cd backend && python manage.py seed_demo --reset   # start again
 ```
 This creates "Demo Clinic" with 30 made-up patients, past visits and five tokens in today's queue. Token 2 has special conditions and family history; token 3 is about 14 weeks pregnant, and her past visit shows her at 6 weeks. Token 5 was seen already and sent to the nurses, so the Tasks screen has a patient with one task ticked and the cash still to collect. Some old visits have a temperature recorded in °F. The command prints the demo logins (a doctor, a nurse, a shared nurse device, and an admin for `/admin`). Its OPD hours run 07:00–23:00 every day so the QR form is open whenever you try it. The patient form is at `/join/demo`, and the waiting-room screen is at `/display`.
 
-The demo clinic also gets the starter lists: medicines (with usual instructions on a few, example dose rules on the paracetamol and ibuprofen syrups and on amoxicillin, and made-up prices on a few), tests and procedures (made-up prices on a few) and prescription sets. Its consultation fee is a made-up ₹200. The rules are examples only, not checked doses. Token 3's past visit has a typed CBC result. To add the starter lists to another clinic:
+The demo clinic also gets the starter lists: medicines (with usual instructions on a few, example dose rules on the paracetamol and ibuprofen syrups and on amoxicillin, and made-up prices on a few), tests and procedures (made-up prices on a few) and prescription sets. Its consultation fee is a made-up ₹200. It has a made-up letterhead for prints, and the demo doctor has made-up qualifications and a registration number; token 5's doctor asked for a printed copy, so the Tasks screen offers to print it. The rules are examples only, not checked doses. Token 3's past visit has a typed CBC result. To add the starter lists to another clinic:
 ```sh
 cd backend && python manage.py load_starter_lists <clinic-slug>
 ```
@@ -88,9 +95,10 @@ This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit bot
 | `backend/prescriptions` | Prescription sets, the optional starter sets |
 | `backend/billing` | A visit's bill: its lines and total (`services.py` works them out), changing, locking and collecting it |
 | `backend/handoffs` | Patients and sections passed to the nurses or one person, and the task list built from a visit's rows |
+| `backend/printing` | Printed visits: what goes on the patient's copy, the full record and the receipt (`services.py`), the A4 page (`templates/printing`), and the PDF (`pdf.py`, WeasyPrint) |
 | `web/src/pages` | One file per screen |
 | `web/src/components` | Shared pieces; `components/visit` holds the visit screen's parts, `components/ui` the shadcn/ui components |
-| `web/src/lib` | Login, queue and visit data (including saving as the doctor types), bills, hand-offs and tasks, text in Hindi and English, formatting |
+| `web/src/lib` | Login, queue and visit data (including saving as the doctor types), bills, hand-offs and tasks, printing, text in Hindi and English, formatting |
 | `web/src/api` | The API client and the generated types |
 
 In each backend app, `models.py` holds the tables, `services.py` the rules, `schemas.py` the request and response shapes, `api.py` the endpoints, and `tests/` the tests. Small apps keep their shapes in `api.py`.

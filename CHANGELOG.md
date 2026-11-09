@@ -56,6 +56,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A ticked task whose row changes (a new dose, say) is unticked and shown as updated, and its hand-off comes back on the list. Marking a hand-off done with tasks unticked asks first.
   - Anyone on staff can pass the patient, or one section of the visit, to someone else with a message.
   - A doctor can reopen a visit finished the same day; its token goes back to the doctor.
+- Prototype slice 6: printed prescriptions and receipts (D-0015, proposed).
+  - A visit prints as an A4 PDF, opened to print or downloaded: the patient's copy, or the full record for the clinic, optionally with earlier visits and a receipt page. Staff who see the cost can print the receipt on its own.
+  - A clinic setting chooses what the patient's copy shows, part by part (by default not the analysis and notes or the family history), and a clinic field can be left off it.
+  - The finish dialog asks whether the patient gets a copy and with which earlier visits. Sent home, the print dialog opens; sent to the nurses, the Tasks screen offers to print it.
+  - The letterhead: the clinic's name and lines it sets, the doctor's name, qualifications and registration number (each doctor fills them in on the Settings screen and chooses whether the number is printed), the patient ID as a QR code, and generic names under medicines.
+  - Pango joins `./env`, for WeasyPrint.
 
 ### Changed
 - Deleting a special condition or a family history entry now deletes it for good, after a confirmation, and from past visits too (D-0011). A condition that is over is marked ended instead. Entries that were marked removed before are deleted.

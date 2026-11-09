@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.title }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+    @bottom-left {
+      content: string(patient);
+      font-size: 8pt;
+      color: #666;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-size: 8pt;
+      color: #666;
+    }
+  }
+  html {
+    /* Pango falls back to another installed font for any letter these lack,
+       e.g. Devanagari in a name typed in Hindi. */
+    font-family: "Noto Sans", "Helvetica Neue", Helvetica, Arial, "Noto Sans Devanagari",
+      "Kohinoor Devanagari", sans-serif;
+    font-size: 10pt;
+    line-height: 1.35;
+    color: #111;
+  }
+  body { margin: 0; }
+  h1, h2, h3, p, ul, ol { margin: 0; }
+  /* Sets the name in the page footer. WeasyPrint skips string-set on hidden
+     elements, so this one is laid out with no height instead. */
+  .running { string-set: patient content(); height: 0; overflow: hidden; font-size: 0; }
+
+  .letterhead {
+    display: flex;
+    justify-content: space-between;
+    gap: 8mm;
+    padding-bottom: 3mm;
+    border-bottom: 1.5pt solid #111;
+  }
+  .letterhead h1 { font-size: 17pt; line-height: 1.15; }
+  .letterhead .lines { color: #333; margin-top: 1mm; }
+  .doctor { text-align: right; }
+  .doctor .name { font-size: 12pt; font-weight: bold; }
+
+  .patient {
+    display: flex;
+    align-items: flex-start;
+    gap: 6mm;
+    padding: 3mm 0;
+    border-bottom: 0.5pt solid #999;
+  }
+  .patient .who { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 0.6mm 4mm; }
+  .patient dt { color: #555; }
+  .patient dd { margin: 0; }
+  .patient .name { font-size: 12pt; font-weight: bold; }
+  .qr { width: 20mm; text-align: center; font-size: 7pt; color: #555; }
+  .qr img { width: 20mm; height: 20mm; display: block; }
+
+  .banner {
+    margin-top: 3mm;
+    padding: 1.5mm 3mm;
+    border: 0.75pt solid #111;
+    font-weight: bold;
+  }
+
+  section { margin-top: 4mm; page-break-inside: avoid; }
+  section h2 {
+    font-size: 8.5pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #444;
+    margin-bottom: 1mm;
+  }
+  .inline-list { padding: 0; list-style: none; }
+  .inline-list li { display: inline; }
+  .inline-list li + li::before { content: " · "; color: #777; }
+  ul.rows { padding-left: 4.5mm; }
+  ul.rows li + li { margin-top: 0.8mm; }
+  .note { white-space: pre-line; color: #333; margin-top: 1mm; }
+  .muted { color: #555; }
+  .result { margin-top: 0.4mm; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    font-size: 8pt;
+    font-weight: normal;
+    color: #555;
+    border-bottom: 0.5pt solid #999;
+    padding: 0 2mm 1mm 0;
+  }
+  td { vertical-align: top; padding: 1.4mm 2mm 1.4mm 0; border-bottom: 0.25pt solid #ccc; }
+  tr { page-break-inside: avoid; }
+  .rx .num { width: 5mm; color: #555; }
+  .rx .medicine { font-weight: bold; }
+  .rx .generic, .rx .row-note { font-weight: normal; color: #444; font-size: 9pt; }
+  .rx-mark { font-size: 15pt; font-weight: bold; line-height: 1; margin-right: 1.5mm; }
+
+  .signature {
+    margin-top: 14mm;
+    margin-left: auto;
+    width: 60mm;
+    text-align: center;
+    border-top: 0.5pt solid #111;
+    padding-top: 1mm;
+    page-break-inside: avoid;
+  }
+  .footer { margin-top: 6mm; color: #333; text-align: center; white-space: pre-line; }
+  .printed { margin-top: 2mm; font-size: 7.5pt; color: #777; text-align: center; }
+
+  .earlier { page-break-before: always; }
+  .earlier > h2 { font-size: 12pt; margin-bottom: 2mm; }
+  .earlier-visit { margin-top: 5mm; padding-top: 3mm; border-top: 0.75pt solid #999; }
+  .earlier-visit:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+  .earlier-visit h3 { font-size: 11pt; }
+  .earlier-visit section { margin-top: 2.5mm; }
+
+  .receipt { page-break-before: always; }
+  .receipt.alone { page-break-before: auto; }
+  .receipt h2.title { font-size: 13pt; margin-top: 5mm; }
+  .receipt .amount { text-align: right; white-space: nowrap; }
+  .receipt .total td { font-weight: bold; border-bottom: none; border-top: 1pt solid #111; }
+  .receipt .paid { margin-top: 4mm; font-weight: bold; }
+</style>
+</head>
+<body>
+<p class="running">{{ doc.patient_name }} · {{ doc.patient_id }}</p>
+
+{% if doc.visit %}
+  {% include "printing/_letterhead.html" %}
+  {% include "printing/_patient.html" %}
+
+  {% if doc.kind == "full_record" %}
+    <p class="banner">Full record, for the clinic. Not the patient's copy.</p>
+  {% endif %}
+  {% if not doc.visit.finished %}
+    <p class="banner">This visit isn't finished yet, so it can still change.</p>
+  {% endif %}
+
+  {% if doc.conditions %}
+    <section>
+      <h2>Special conditions</h2>
+      <ul class="inline-list">{% for c in doc.conditions %}<li>{{ c }}</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+  {% if doc.family_history %}
+    <section>
+      <h2>Family history</h2>
+      <ul class="inline-list">{% for f in doc.family_history %}<li>{{ f }}</li>{% endfor %}</ul>
+    </section>
+  {% endif %}
+  {% if doc.patient_fields %}
+    <section>
+      <ul class="inline-list">
+        {% for item in doc.patient_fields %}<li><span class="muted">{{ item.label }}</span> {{ item.value }}</li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% include "printing/_visit.html" with page=doc.visit rx=True %}
+
+  {% if doc.doctor %}
+    <div class="signature">
+      {{ doc.doctor.name }}
+      {% if doc.doctor.registration %}<br><span class="muted">{{ doc.doctor.registration }}</span>{% endif %}
+    </div>
+  {% endif %}
+  {% if doc.footer %}<p class="footer">{{ doc.footer }}</p>{% endif %}
+  <p class="printed">Printed {{ doc.printed_at }}</p>
+
+  {% if doc.earlier %}
+    <div class="earlier">
+      <h2>Earlier visits</h2>
+      {% for page in doc.earlier %}
+        <div class="earlier-visit">
+          <h3>{{ page.on|date:"j M Y" }}{% if page.doctor_name %} <span class="muted">· {{ page.doctor_name }}</span>{% endif %}</h3>
+          {% include "printing/_visit.html" with page=page rx=False %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endif %}
+
+{% if doc.receipt %}
+  <div class="receipt{% if not doc.visit %} alone{% endif %}">
+    {% include "printing/_letterhead.html" %}
+    {% include "printing/_patient.html" %}
+    <h2 class="title">Receipt</h2>
+    <table>
+      <thead><tr><th>Item</th><th class="amount">Amount</th></tr></thead>
+      <tbody>
+        {% for line in doc.receipt.lines %}
+          <tr><td>{{ line.name }}</td><td class="amount">{{ line.price }}</td></tr>
+        {% endfor %}
+        {% if doc.receipt.adjustment %}
+          <tr><td>Adjustment</td><td class="amount">{{ doc.receipt.adjustment }}</td></tr>
+        {% endif %}
+        <tr class="total"><td>Total</td><td class="amount">{{ doc.receipt.total }}</td></tr>
+      </tbody>
+    </table>
+    <p class="paid">{% if doc.receipt.paid_on %}Paid on {{ doc.receipt.paid_on }}{% else %}Not paid yet{% endif %}</p>
+    {% if doc.doctor %}
+      <div class="signature">
+        {{ doc.doctor.name }}
+        {% if doc.doctor.registration %}<br><span class="muted">{{ doc.doctor.registration }}</span>{% endif %}
+      </div>
+    {% endif %}
+    <p class="printed">Printed {{ doc.printed_at }}</p>
+  </div>
+{% endif %}
+</body>
+</html>

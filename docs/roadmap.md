@@ -21,7 +21,7 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 3. Medicines and dose rules | Drug list, rule format, filled-in doses, trying rules on sample patients, banned-combination warning (§4, [D-0012](decisions/0012-medicines-and-dose-rules.md), proposed) | done |
 | 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list, typed test results (§3, §5, [D-0013](decisions/0013-prescription-sets-and-tests.md), proposed) | done |
 | 5. Billing and hand-off | Cost, lock, cash collected, nurse task list, the procedure list, passing a patient or a section to someone, and one visit per stay with reopening (§6, §7, [D-0014](decisions/0014-billing-and-handoff.md), proposed) | done |
-| 6. Prescription output | A4 PDF (§8) | — |
+| 6. Prescription output | A4 PDF of the patient's copy or the full record, with earlier visits and a receipt; what the patient's copy shows; the doctor's details and registration number (§8, [D-0015](decisions/0015-prescription-output.md), proposed) | done |
 | 7. Live updates | Server-sent events through Redis in place of polling (§1). Also asking for a section someone else is editing (below) | — |
 | 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
 | 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
@@ -30,6 +30,8 @@ The prototype is built one slice at a time. Each slice works end to end before t
 **Before the clinic trial: review D-0012** (dose rules, proposed; the user postponed the review on 2026-11-07). The open point: when no rule fits, the usual dose applies, so a gap between rules (weight 10–20 kg and 20–40 kg, nothing for a 7 kg baby) falls through to the usual dose. Options: warnings collect while doses decide, and a medicine with dose rules gets no dose when none fits (recommended); back to "no rule fits, no dose"; or keep it.
 
 **Review D-0014** (billing and hand-off, proposed) when the user chooses. Points to raise: one price per medicine with no quantity; nurses see the cost by default; the consultation fee (an addition); cash collected offered but not required before handing off; one visit per stay with a same-day reopen instead of a "New visit" button; passing a section gives no write access.
+
+**Review D-0015** (printed prescriptions, proposed) when the user chooses. Points to raise: what the patient's copy shows by default (everything except analysis and notes and family history); the registration number printed unless the doctor turns it off.
 
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - *Settled in slice 5 (D-0014):* how long a visit lasts (one visit per stay that day, reopened the same day) and passing a patient or a section to someone (the Tasks screen). Late changes on an earlier day's visit, other than test results, still have no addendum.
@@ -54,8 +56,8 @@ The main duties apply from about May 2027. A proposal to start them earlier had 
 - [ ] Per-person accountability on shared devices ([D-0003](decisions/0003-login-v1.md))
 
 **Prescriptions**
-- [ ] The doctor's registration number on prescriptions and receipts (IMC Regulations 2002, 1.4.1)
-- [ ] Drugs written by generic name, legibly (IMC Regulations 2002, 1.5)
+- [ ] The doctor's registration number on prescriptions and receipts (IMC Regulations 2002, 1.4.1). Printed once the doctor fills it in on the Settings screen (D-0015)
+- [ ] Drugs written by generic name, legibly (IMC Regulations 2002, 1.5). Prints show the generic names of medicines picked from the list (D-0015); medicines typed by hand print as typed
 - [ ] A maintained source for the banned fixed-dose combination list (156 combinations banned in Aug 2024), if the warning is turned on
 
 **Before offering OPDly to any other clinic**
@@ -64,6 +66,7 @@ The main duties apply from about May 2027. A proposal to start them earlier had 
 ## Later
 
 - **Lab module:** a lab work list, results sent directly to the record
+- **Hindi on prints:** an option to print or show the patient's copy with Hindi labels (the user, 2026-11-09: "may be next phase")
 - **Basic offline mode** for when the internet drops
 - **ABDM integration:** ABHA, Scan and Share, sharing records
 - **Per-person login on shared devices** (PIN or passkeys)

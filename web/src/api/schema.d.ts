@@ -78,6 +78,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me/print-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Print Details */
+        get: operations["accounts_api_print_details"];
+        /**
+         * Set Print Details
+         * @description The logged-in doctor's own details. Each doctor fills in their own.
+         */
+        put: operations["accounts_api_set_print_details"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clinic/visit-form": {
         parameters: {
             query?: never;
@@ -133,6 +154,27 @@ export interface paths {
         get: operations["clinics_api_billing_settings"];
         /** Set Billing Settings */
         put: operations["clinics_api_set_billing_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinic/printing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Printing Settings
+         * @description The letterhead, the footer, and what the patient's copy shows (requirements §8).
+         */
+        get: operations["clinics_api_printing_settings"];
+        /** Set Printing Settings */
+        put: operations["clinics_api_set_printing_settings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -606,6 +648,10 @@ export interface paths {
         /**
          * Finish Visit
          * @description Finish the visit and send the patient to the nurses or straight home (requirements §6).
+         *
+         *     The doctor also says whether the patient gets a printed copy (§8). The web
+         *     app prints it straight away when the patient goes home; the nurses see it on
+         *     their Tasks screen otherwise.
          */
         post: operations["visits_api_finish_visit"];
         delete?: never;
@@ -936,6 +982,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/printing/visits/{visit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Print Visit
+         * @description A visit as an A4 PDF to print or download (requirements §8).
+         *
+         *     - `kind`: the patient's copy, without what the clinic hides from it, or the
+         *       full record for the clinic.
+         *     - `earlier`: earlier finished visits to add, newest first.
+         *     - `receipt`: add the bill as a receipt, for staff who see the cost.
+         *     - `download`: save it instead of opening it in the browser.
+         *     - `output=html`: the same page as HTML, to check what it holds.
+         *
+         *     Anyone on staff can print, in any state: an unfinished visit says so on the page.
+         */
+        get: operations["printing_api_print_visit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -968,6 +1043,45 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * PrintDetailsOut
+         * @description A doctor's details on prescriptions and receipts (requirements §8).
+         */
+        PrintDetailsOut: {
+            /** Print Name */
+            print_name: string;
+            /** Name On Prints */
+            name_on_prints: string;
+            /** Qualifications */
+            qualifications: string;
+            /** Registration Number */
+            registration_number: string;
+            /** Print Registration */
+            print_registration: boolean;
+        };
+        /** PrintDetailsIn */
+        PrintDetailsIn: {
+            /**
+             * Print Name
+             * @default
+             */
+            print_name: string;
+            /**
+             * Qualifications
+             * @default
+             */
+            qualifications: string;
+            /**
+             * Registration Number
+             * @default
+             */
+            registration_number: string;
+            /**
+             * Print Registration
+             * @default true
+             */
+            print_registration: boolean;
         };
         /**
          * ConditionDef
@@ -1023,6 +1137,11 @@ export interface components {
             max_value?: number | null;
             /** Calculation */
             calculation?: "pregnancy" | null;
+            /**
+             * On Patient Copy
+             * @default true
+             */
+            on_patient_copy: boolean;
         };
         /** RelationOut */
         RelationOut: {
@@ -1106,6 +1225,43 @@ export interface components {
             nurses_see_cost: boolean;
             /** Consultation Fee */
             consultation_fee?: number | string | null;
+        };
+        /** CopyPartOut */
+        CopyPartOut: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "visit_fields" | "patient_fields" | "conditions" | "family_history" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests" | "test_results" | "section_notes";
+            /** Label */
+            label: string;
+            /** Shown */
+            shown: boolean;
+            /** Default */
+            default: boolean;
+        };
+        /** PrintSettingsOut */
+        PrintSettingsOut: {
+            /** Header Lines */
+            header_lines: string[];
+            /** Footer */
+            footer: string;
+            /** Patient Copy */
+            patient_copy: components["schemas"]["CopyPartOut"][];
+        };
+        /** PrintSettingsIn */
+        PrintSettingsIn: {
+            /** Header Lines */
+            header_lines?: string[];
+            /**
+             * Footer
+             * @default
+             */
+            footer: string;
+            /** Patient Copy */
+            patient_copy?: {
+                [key: string]: boolean;
+            };
         };
         /** StaffOut */
         StaffOut: {
@@ -1965,6 +2121,8 @@ export interface components {
             completed_at: string | null;
             /** Handoff */
             handoff: string;
+            /** Patient Copy */
+            patient_copy: string;
             /** Can Reopen */
             can_reopen: boolean;
             /** Version */
@@ -2086,7 +2244,8 @@ export interface components {
         };
         /**
          * FinishIn
-         * @description Where the patient goes next (requirements §6). The doctor chooses each time.
+         * @description Where the patient goes next (requirements §6), and whether they get a printed
+         *     copy (§8). The doctor chooses each time.
          */
         FinishIn: {
             /**
@@ -2102,6 +2261,8 @@ export interface components {
              * @default
              */
             message: string;
+            /** Patient Copy */
+            patient_copy?: ("none" | "this" | "last" | "last_3" | "all") | null;
         };
         /** TaskIn */
         TaskIn: {
@@ -2500,6 +2661,8 @@ export interface components {
             /** For Me */
             for_me: boolean;
             bill: components["schemas"]["BillOut"] | null;
+            /** Patient Copy */
+            patient_copy: string;
         };
         /** HandoffIn */
         HandoffIn: {
@@ -2613,6 +2776,50 @@ export interface operations {
             };
         };
     };
+    accounts_api_print_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDetailsOut"];
+                };
+            };
+        };
+    };
+    accounts_api_set_print_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintDetailsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintDetailsOut"];
+                };
+            };
+        };
+    };
     clinics_api_visit_form: {
         parameters: {
             query?: never;
@@ -2717,6 +2924,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingSettingsOut"];
+                };
+            };
+        };
+    };
+    clinics_api_printing_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintSettingsOut"];
+                };
+            };
+        };
+    };
+    clinics_api_set_printing_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintSettingsOut"];
                 };
             };
         };
@@ -3821,6 +4072,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HandoffOut"];
                 };
+            };
+        };
+    };
+    printing_api_print_visit: {
+        parameters: {
+            query?: {
+                kind?: "patient_copy" | "full_record";
+                earlier?: "none" | "last" | "last_3" | "all";
+                prescription?: boolean;
+                receipt?: boolean;
+                download?: boolean;
+                output?: string;
+            };
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
