@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useLogout, useLogoutOtherDevices, useMe } from '@/lib/auth'
 import { useHandoffs, waitingFor } from '@/lib/handoffs'
+import { useStaffLive } from '@/lib/live'
 import { cn } from '@/lib/utils'
 
 /** Wraps every staff screen: checks the login, and draws the top bar unless `bare`. */
@@ -22,6 +23,8 @@ export function StaffLayout({ bare = false }: { bare?: boolean }) {
   const navigate = useNavigate()
   const logout = useLogout()
   const logoutOthers = useLogoutOtherDevices()
+  // Live updates for every staff screen, the waiting-room screen too (D-0016).
+  useStaffLive(Boolean(me))
   // How many hand-offs wait for this user, shown on the Tasks tab (D-0014).
   const handoffs = useHandoffs()
   const waiting = me && handoffs.data ? waitingFor(handoffs.data, me).length : 0

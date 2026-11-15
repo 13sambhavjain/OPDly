@@ -1,19 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api, unwrap, type Schemas } from '@/api/client'
+import { usePollInterval } from '@/lib/live'
 
 export type Token = Schemas['TokenOut']
 export type TokenAction = 'call' | 'skip' | 'miss' | 'requeue' | 'cancel'
 export type JoiningMode = Schemas['JoiningIn']['mode']
 
-// Live updates arrive by polling for now; server-sent events replace this later.
+// How often to check when no live updates are arriving (D-0016).
 const POLL_MS = 5000
 
 export function useQueueToday() {
   return useQuery({
     queryKey: ['queue', 'today'],
     queryFn: () => unwrap(api.GET('/api/queue/today')),
-    refetchInterval: POLL_MS,
+    refetchInterval: usePollInterval(POLL_MS),
   })
 }
 
@@ -21,7 +22,7 @@ export function useQueueDisplay() {
   return useQuery({
     queryKey: ['queue', 'display'],
     queryFn: () => unwrap(api.GET('/api/queue/display')),
-    refetchInterval: POLL_MS,
+    refetchInterval: usePollInterval(POLL_MS),
   })
 }
 

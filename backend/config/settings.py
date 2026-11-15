@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "billing",
     "handoffs",
     "printing",
+    "live",
 ]
 
 MIDDLEWARE = [
@@ -75,12 +76,22 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
 
+REDIS_URL = env("REDIS_URL")
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": env("REDIS_URL"),
+        "LOCATION": REDIS_URL,
     }
 }
+
+# Live updates (D-0016). The prefix starts every Redis channel and key they use.
+LIVE_PREFIX = "opdly"
+# A stream ends after this long and the browser reconnects, which checks the login again.
+LIVE_STREAM_SECONDS = env.int("LIVE_STREAM_SECONDS", default=300)
+LIVE_KEEPALIVE_SECONDS = 20
+# Streams per server process. Past this, screens check for changes on a timer instead.
+LIVE_MAX_STREAMS = env.int("LIVE_MAX_STREAMS", default=500)
 
 AUTH_USER_MODEL = "accounts.User"
 

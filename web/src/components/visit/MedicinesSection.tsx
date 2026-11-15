@@ -32,6 +32,7 @@ function useSettled<T>(value: T, ms: number): T {
 export function MedicinesSection({
   visitId,
   rows,
+  savedUids,
   extra,
   note,
   onRows,
@@ -39,6 +40,8 @@ export function MedicinesSection({
 }: {
   visitId: number
   rows: Medicine[]
+  /** Rows the server already has, so another device may have added them. */
+  savedUids: Set<string>
   /** The visit fields on screen, such as the weight. */
   extra: Values
   note: string
@@ -53,15 +56,17 @@ export function MedicinesSection({
   const ids = new Map((drugs.data ?? []).map((d) => [d.name.toLowerCase(), d.id]))
 
   // Rows added from a prescription set or a past visit are filled in like a
-  // picked medicine, in the boxes they leave empty.
+  // picked medicine, in the boxes they leave empty. A row that arrives from
+  // another device is that device's to fill: filling it here too would be two
+  // devices changing one section.
   const known = useRef(new Set(rows.map((r) => r.uid)))
   useEffect(() => {
     for (const row of rows) {
       if (known.current.has(row.uid)) continue
       known.current.add(row.uid)
-      if (row.drug_id != null) waiting.current.add(row.uid)
+      if (row.drug_id != null && !savedUids.has(row.uid)) waiting.current.add(row.uid)
     }
-  }, [rows])
+  }, [rows, savedUids])
 
   // Fill in a picked row once the suggestion is for the fields as they are now.
   const ready = suggestions.current && JSON.stringify(settled) === JSON.stringify(extra)

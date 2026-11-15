@@ -34,17 +34,18 @@ flowchart LR
 - **Web app:** React + TypeScript, served as static files and installable as an app. One codebase covers all three roles. Screens are shown according to the user's role.
 - **Main backend (Django + Ninja):** the REST API, login and roles, the admin panel for back-office lists, prescription PDFs (WeasyPrint), and live queue events (server-sent events).
   - **Login:** Django sessions in a cookie, with a CSRF token on every write. Sessions last 90 days from last use ([D-0003](decisions/0003-login-v1.md)). "Log out other devices" ends every other session of that user.
-  - **Live updates:** until the server-sent events slice, screens poll the API: the queue every 5 seconds, an open visit every 10 seconds.
+  - **Server:** Uvicorn, an ASGI server, because a stream stays open for minutes.
+  - **Live updates:** each write publishes a short event through Redis when it commits. Open screens hear it on a stream and refetch through the API, so an event carries no patient data. Screens also check every 60 seconds for what no event announces, and as often as they used to (every 5 to 10 seconds) when they have no stream ([D-0016](decisions/0016-live-updates.md)).
 - **Extraction service (FastAPI):** takes jobs from SQS, reads the file from S3, runs the configured provider (a local model or an external service), and sends suggested fields back to the main backend. Suggestions stay unverified until the doctor confirms them.
 - **PostgreSQL:** all patient and clinic data, including clinic-defined fields and clinic settings (JSON columns). Every row carries a clinic ID. Name matching uses the `pg_trgm` extension.
-- **Redis:** queue state for live updates, rate limits on the public QR form (in use now), caching. Nothing in it is the only copy of anything.
+- **Redis:** events for live updates, who is editing which section of a visit, rate limits on the public QR form, caching. Nothing in it is the only copy of anything, and the app keeps working without it, more slowly.
 - **DynamoDB:** the append-only activity log. The backend can add entries but cannot change or delete them.
 
 ## Main flows
-1. **Joining the queue:** the patient scans the day's QR code and fills in the form. The backend checks the day's code, the opening hours and the rate limit, then creates a token in PostgreSQL and pushes a live update through Redis. Staff see possible earlier records and confirm the match ([D-0002](decisions/0002-patient-matching.md)).
+1. **Joining the queue:** the patient scans the day's QR code and fills in the form. The backend checks the day's code, the opening hours and the rate limit, then creates a token in PostgreSQL and publishes a live update through Redis. Staff see possible earlier records and confirm the match ([D-0002](decisions/0002-patient-matching.md)).
 2. **The visit:**
    - The doctor picks the next patient. Past records and the patient's history load.
-   - The visit saves as the doctor types, refusing a save from an out-of-date copy ([D-0009](decisions/0009-visit-record-storage.md)).
+   - The visit saves as the doctor types, refusing a save from an out-of-date copy ([D-0009](decisions/0009-visit-record-storage.md)). One device edits a section at a time, and others can ask for it ([D-0016](decisions/0016-live-updates.md)).
    - Orders are added, with doses filled in by the clinic's rules, worked out on the backend ([D-0012](decisions/0012-medicines-and-dose-rules.md)).
    - The cost is calculated from the clinic's prices, and the doctor can change and lock it ([D-0014](decisions/0014-billing-and-handoff.md)).
    - The visit is handed off to the nurse task list or straight to the patient. A doctor can reopen it the same day.

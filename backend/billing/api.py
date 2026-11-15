@@ -4,6 +4,7 @@ from ninja import Router
 from ninja.errors import HttpError
 
 from accounts.security import doctor_auth, nurse_auth
+from live import events
 from visits.models import Visit
 
 from . import services
@@ -19,6 +20,9 @@ def _visit(request: HttpRequest, visit_id: int) -> Visit:
 
 
 def _out(request: HttpRequest, visit: Visit) -> BillOut:
+    """The bill after a change. A bill shows on the visit and on the Tasks screen."""
+    events.visit_changed(visit.clinic_id, visit.pk)
+    events.handoffs_changed(visit.clinic_id)
     return services.bill_out(visit, request.auth)
 
 

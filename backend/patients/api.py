@@ -6,6 +6,7 @@ from ninja.errors import HttpError
 from accounts.permissions import Action, can
 from accounts.security import nurse_auth
 from clinics.fields import FieldError, merge_values, missing_required
+from live import events
 
 from .models import FamilyHistory, Patient, PatientCondition
 from .schemas import (
@@ -62,6 +63,7 @@ def update_details(request: HttpRequest, patient_id: int, data: PatientDetailsIn
     for field, value in data.model_dump().items():
         setattr(patient, field, value)
     patient.save()
+    events.patient_changed(clinic.pk)
     return patient_out(patient, clinic.local_now().date())
 
 
@@ -74,6 +76,7 @@ def update_extra(request: HttpRequest, patient_id: int, data: PatientExtraIn):
     fields = clinic.get_settings().extra_fields.patient
     patient.extra = merge_values(fields, patient.extra, data.extra)
     patient.save(update_fields=["extra", "updated_at"])
+    events.patient_changed(clinic.pk)
     return patient_record_out(patient, clinic)
 
 
@@ -125,6 +128,7 @@ def add_condition(request: HttpRequest, patient_id: int, data: ConditionIn):
         note=data.note.strip(),
         recorded_by=request.auth,
     )
+    events.patient_changed(clinic.pk)
     return Status(201, condition_out(entry, clinic, clinic.local_now().date()))
 
 
@@ -151,6 +155,7 @@ def update_condition(
     entry.note = data.note.strip()
     entry.ended_on = data.ended_on
     entry.save(update_fields=["label", "values", "note", "ended_on"])
+    events.patient_changed(clinic.pk)
     return condition_out(entry, clinic, today)
 
 
@@ -162,6 +167,7 @@ def delete_condition(request: HttpRequest, patient_id: int, condition_id: int):
     """
     _require(request, "write_history")
     _condition(request, patient_id, condition_id).delete()
+    events.patient_changed(request.auth.clinic_id)
     return Status(204, None)
 
 
@@ -192,6 +198,7 @@ def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistor
         note=data.note.strip(),
         recorded_by=request.auth,
     )
+    events.patient_changed(clinic.pk)
     return Status(201, family_history_out(entry))
 
 
@@ -202,4 +209,5 @@ def delete_family_history(request: HttpRequest, patient_id: int, entry_id: int):
     get_object_or_404(
         FamilyHistory, pk=entry_id, patient_id=patient_id, clinic=request.auth.clinic
     ).delete()
+    events.patient_changed(request.auth.clinic_id)
     return Status(204, None)

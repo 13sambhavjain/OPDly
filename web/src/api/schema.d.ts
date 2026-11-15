@@ -1011,6 +1011,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editing/visits/{visit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who Is Editing */
+        get: operations["live_api_who_is_editing"];
+        put?: never;
+        post?: never;
+        /**
+         * Leave
+         * @description This device left the visit. Anyone may: it only gives things up.
+         */
+        delete: operations["live_api_leave"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editing/visits/{visit_id}/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Claim
+         * @description Someone is typing in this section. The answer says who has it: it may be someone else.
+         */
+        put: operations["live_api_claim"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editing/visits/{visit_id}/{section}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Ask for a section someone else is editing.
+         */
+        post: operations["live_api_ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editing/visits/{visit_id}/{section}/pass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pass Over
+         * @description The editor agrees: the section goes to whoever asked.
+         */
+        post: operations["live_api_pass_over"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editing/visits/{visit_id}/{section}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep
+         * @description The editor keeps the section for now. Whoever asked can ask again.
+         */
+        post: operations["live_api_keep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1377,6 +1478,8 @@ export interface components {
             ahead: number;
             /** Now Serving */
             now_serving: number[];
+            /** Go To Nurse */
+            go_to_nurse: boolean;
         };
         /**
          * AllowedOut
@@ -2686,6 +2789,42 @@ export interface components {
         DoneIn: {
             /** Done */
             done: boolean;
+        };
+        /** AskerOut */
+        AskerOut: {
+            /** Name */
+            name: string;
+            /** Device */
+            device: string;
+            /** Passes In */
+            passes_in: number;
+        };
+        /** ClaimOut */
+        ClaimOut: {
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            /** Name */
+            name: string;
+            /** Device */
+            device: string;
+            /** Expires In */
+            expires_in: number;
+            asked_by: components["schemas"]["AskerOut"] | null;
+        };
+        /** EditingOut */
+        EditingOut: {
+            /** Available */
+            available: boolean;
+            /** Claims */
+            claims: components["schemas"]["ClaimOut"][];
+        };
+        /** DeviceIn */
+        DeviceIn: {
+            /** Device */
+            device: string;
         };
     };
     responses: never;
@@ -4099,6 +4238,160 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    live_api_who_is_editing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditingOut"];
+                };
+            };
+        };
+    };
+    live_api_leave: {
+        parameters: {
+            query: {
+                device: string;
+            };
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditingOut"];
+                };
+            };
+        };
+    };
+    live_api_claim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+                section: "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditingOut"];
+                };
+            };
+        };
+    };
+    live_api_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+                section: "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditingOut"];
+                };
+            };
+        };
+    };
+    live_api_pass_over: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+                section: "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditingOut"];
+                };
+            };
+        };
+    };
+    live_api_keep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+                section: "details" | "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditingOut"];
+                };
             };
         };
     };

@@ -22,7 +22,7 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 4. Prescription sets and tests | Sets by symptom tag, repeat last prescription, test list, typed test results (§3, §5, [D-0013](decisions/0013-prescription-sets-and-tests.md), proposed) | done |
 | 5. Billing and hand-off | Cost, lock, cash collected, nurse task list, the procedure list, passing a patient or a section to someone, and one visit per stay with reopening (§6, §7, [D-0014](decisions/0014-billing-and-handoff.md), proposed) | done |
 | 6. Prescription output | A4 PDF of the patient's copy or the full record, with earlier visits and a receipt; what the patient's copy shows; the doctor's details and registration number (§8, [D-0015](decisions/0015-prescription-output.md), proposed) | done |
-| 7. Live updates | Server-sent events through Redis in place of polling (§1). Also asking for a section someone else is editing (below) | — |
+| 7. Live updates | Server-sent events through Redis, with a slow check kept for what no event announces (§1), asking for a section someone else is editing (§3), and "go to the nurse" on the status page (§6, [D-0016](decisions/0016-live-updates.md), proposed) | done |
 | 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
 | 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
 | 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001), including medicines, dose rules and sample patients (D-0012), the test and procedure lists and prices (D-0013, D-0014). Permissions and billing are already on the Settings screen (D-0010, D-0014) | — |
@@ -33,10 +33,11 @@ The prototype is built one slice at a time. Each slice works end to end before t
 
 **Review D-0015** (printed prescriptions, proposed) when the user chooses. Points to raise: what the patient's copy shows by default (everything except analysis and notes and family history); the registration number printed unless the doctor turns it off.
 
+**Review D-0016** (live updates and editing a section, proposed) when the user chooses. Points to raise: the 20-second and 8-second timings; a section read-only while someone else has it, rather than only showing who has it; visit details counting as one section; passing a section not handing over editing it.
+
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - *Settled in slice 5 (D-0014):* how long a visit lasts (one visit per stay that day, reopened the same day) and passing a patient or a section to someone (the Tasks screen). Late changes on an earlier day's visit, other than test results, still have no addendum.
-- **One device edits a section at a time (slice 7).** The screen shows who is editing which section. Someone else can ask for it, and it passes over when the editor agrees or stops typing. Until then, two devices editing different sections are merged (D-0009). A section passed to someone (D-0014) could hand over editing the same way.
-- **Live hand-offs (slice 7).** The Tasks tab refreshes every 10 seconds until server-sent events replace polling. The patient's status page could then say "go to the nurse".
+- *Settled in slice 7 (D-0016):* one device editing a section at a time, asking for a section, live hand-offs, and "go to the nurse" on the status page. A section passed to someone (D-0014) could also hand over editing it; that isn't built.
 - **A visit's history (slice 9).** Record who changed what at meaningful points (finish, reopen, amend) rather than on every autosave. A deletion is logged without the deleted content, so the entry is really gone (D-0011).
 
 ## Pre-release checklist
@@ -62,6 +63,9 @@ The main duties apply from about May 2027. A proposal to start them earlier had 
 
 **Before offering OPDly to any other clinic**
 - [ ] Recheck CDSCO guidance on medical-device software. Dose suggestions may count as clinical decision support.
+
+**First deployment**
+- [ ] Hosting that holds connections open for live updates, without buffering, with an idle timeout over 20 seconds, and over HTTP/2 ([D-0016](decisions/0016-live-updates.md))
 
 ## Later
 

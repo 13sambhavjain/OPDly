@@ -7,6 +7,7 @@ from catalogue.api import router as catalogue_router
 from clinics.api import router as clinic_router
 from clinics.fields import FieldError
 from handoffs.api import router as handoffs_router
+from live.api import router as editing_router
 from medicines.api import router as medicines_router
 from patients.api import router as patients_router
 from prescriptions.api import router as sets_router
@@ -30,6 +31,7 @@ api.add_router("/sets", sets_router)
 api.add_router("/billing", billing_router)
 api.add_router("/handoffs", handoffs_router)
 api.add_router("/printing", printing_router)
+api.add_router("/editing", editing_router)
 
 
 @api.exception_handler(QueueError)

@@ -62,6 +62,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The finish dialog asks whether the patient gets a copy and with which earlier visits. Sent home, the print dialog opens; sent to the nurses, the Tasks screen offers to print it.
   - The letterhead: the clinic's name and lines it sets, the doctor's name, qualifications and registration number (each doctor fills them in on the Settings screen and chooses whether the number is printed), the patient ID as a QR code, and generic names under medicines.
   - Pango joins `./env`, for WeasyPrint.
+- Prototype slice 7: live updates (D-0016, proposed).
+  - The queue, the waiting-room screen, the status page, an open visit and the Tasks screen update within a moment of a change, through server-sent events and Redis. An event only says what changed; the screen fetches it through the API.
+  - Screens check every 60 seconds for what no event announces. Without a live connection, they check as often as before.
+  - One device edits a section of a visit at a time. Others see who has it, read-only, and can ask for it; it passes over when the editor agrees or stops typing, and is free 20 seconds after the last keystroke.
+  - A prescription set waits while someone else has a section it writes in, and finishing warns when someone else is still editing.
+  - A patient sent to the nurses sees "go to the nurse" on their status page, in Hindi and English, until the nurses are done.
 
 ### Changed
+- The backend runs on Uvicorn, for its live updates. `runserver` still works, without them.
+- The QR form lets patients through when Redis is away, rather than failing because it can't count its rate limit.
+- The QR form, editing claims and new visit rows work on a page that isn't secure (plain `http://` by the computer's address, as when a phone on the Wi-Fi opens the development server). They used `crypto.randomUUID`, which such pages don't have.
 - Deleting a special condition or a family history entry now deletes it for good, after a confirmation, and from past visits too (D-0011). A condition that is over is marked ended instead. Entries that were marked removed before are deleted.

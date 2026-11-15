@@ -1,6 +1,7 @@
 """Hand-offs and the nurse task list (requirements §6, D-0014)."""
 
 from accounts.models import Role, User
+from queues.models import Token
 from visits.models import Order, Visit
 
 from .models import Handoff
@@ -82,6 +83,11 @@ def reopen_handoffs(visit: Visit, kinds: set[str]) -> None:
     visit.handoffs.filter(section__in=sections).exclude(done_at=None).update(
         done_at=None, done_by=None
     )
+
+
+def with_the_nurses(token: Token) -> bool:
+    """The doctor sent this patient to the nurses on finishing, and they aren't done yet."""
+    return Handoff.objects.filter(visit__token=token, at_finish=True, done_at=None).exists()
 
 
 def recipient(clinic_id: int, user_id: int | None) -> User | None:

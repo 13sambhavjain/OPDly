@@ -38,11 +38,14 @@ export function PrescriptionSetsCard({
   visit,
   draft,
   canSaveSet,
+  blockedBy,
   onAdd,
 }: {
   visit: Visit
   draft: Content
   canSaveSet: boolean
+  /** Who is editing a section a set writes in. Adding waits until they are done (D-0016). */
+  blockedBy?: string
   /** Adds the rows to the visit; `label` names where they came from. */
   onAdd: (rows: Rows | PrescriptionSet, label: string) => void
 }) {
@@ -61,11 +64,22 @@ export function PrescriptionSetsCard({
         <CardTitle>Prescription sets</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
+        {blockedBy && (
+          <p className="text-sm text-muted-foreground">
+            {blockedBy} is editing part of the prescription. A set can be added once they are done.
+          </p>
+        )}
         {suggested.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">For these symptoms:</span>
             {suggested.map(({ set }) => (
-              <Button key={set.id} variant="outline" size="sm" onClick={() => onAdd(set, set.name)}>
+              <Button
+                key={set.id}
+                variant="outline"
+                size="sm"
+                disabled={Boolean(blockedBy)}
+                onClick={() => onAdd(set, set.name)}
+              >
                 {set.name}
               </Button>
             ))}
@@ -77,6 +91,7 @@ export function PrescriptionSetsCard({
               aria-label="Add a prescription set"
               className="w-auto"
               value=""
+              disabled={Boolean(blockedBy)}
               onChange={(e) => {
                 const found = all.find((s) => s.id === Number(e.target.value))
                 if (found) onAdd(found, found.name)
@@ -94,6 +109,7 @@ export function PrescriptionSetsCard({
             <Button
               variant="outline"
               size="sm"
+              disabled={Boolean(blockedBy)}
               onClick={() => onAdd(last.rows, `the visit of ${formatDate(last.startedAt)}`)}
             >
               <Repeat /> Repeat last prescription ({formatDate(last.startedAt)})

@@ -2498,6 +2498,354 @@
           }
         ]
       }
+    },
+    "/api/editing/visits/{visit_id}": {
+      "get": {
+        "operationId": "live_api_who_is_editing",
+        "summary": "Who Is Editing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "editing"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "live_api_leave",
+        "summary": "Leave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "device",
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "title": "Device",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "This device left the visit. Anyone may: it only gives things up.",
+        "tags": [
+          "editing"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/editing/visits/{visit_id}/{section}": {
+      "put": {
+        "operationId": "live_api_claim",
+        "summary": "Claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "details",
+                "symptoms",
+                "notes",
+                "medicines",
+                "precautions",
+                "procedures",
+                "tests"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Someone is typing in this section. The answer says who has it: it may be someone else.",
+        "tags": [
+          "editing"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/editing/visits/{visit_id}/{section}/ask": {
+      "post": {
+        "operationId": "live_api_ask",
+        "summary": "Ask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "details",
+                "symptoms",
+                "notes",
+                "medicines",
+                "precautions",
+                "procedures",
+                "tests"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Ask for a section someone else is editing.",
+        "tags": [
+          "editing"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/editing/visits/{visit_id}/{section}/pass": {
+      "post": {
+        "operationId": "live_api_pass_over",
+        "summary": "Pass Over",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "details",
+                "symptoms",
+                "notes",
+                "medicines",
+                "precautions",
+                "procedures",
+                "tests"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The editor agrees: the section goes to whoever asked.",
+        "tags": [
+          "editing"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/editing/visits/{visit_id}/{section}/keep": {
+      "post": {
+        "operationId": "live_api_keep",
+        "summary": "Keep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "schema": {
+              "enum": [
+                "details",
+                "symptoms",
+                "notes",
+                "medicines",
+                "precautions",
+                "procedures",
+                "tests"
+              ],
+              "title": "Section",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The editor keeps the section for now. Whoever asked can ask again.",
+        "tags": [
+          "editing"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3369,6 +3717,10 @@
             },
             "title": "Now Serving",
             "type": "array"
+          },
+          "go_to_nurse": {
+            "title": "Go To Nurse",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3378,7 +3730,8 @@
           "status",
           "date",
           "ahead",
-          "now_serving"
+          "now_serving",
+          "go_to_nurse"
         ],
         "title": "PublicTokenOut",
         "type": "object"
@@ -6597,6 +6950,113 @@
           "done"
         ],
         "title": "DoneIn",
+        "type": "object"
+      },
+      "AskerOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "passes_in": {
+            "title": "Passes In",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "device",
+          "passes_in"
+        ],
+        "title": "AskerOut",
+        "type": "object"
+      },
+      "ClaimOut": {
+        "properties": {
+          "section": {
+            "enum": [
+              "details",
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "number"
+          },
+          "asked_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskerOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "section",
+          "name",
+          "device",
+          "expires_in",
+          "asked_by"
+        ],
+        "title": "ClaimOut",
+        "type": "object"
+      },
+      "EditingOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimOut"
+            },
+            "title": "Claims",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "claims"
+        ],
+        "title": "EditingOut",
+        "type": "object"
+      },
+      "DeviceIn": {
+        "properties": {
+          "device": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Device",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device"
+        ],
+        "title": "DeviceIn",
         "type": "object"
       }
     },

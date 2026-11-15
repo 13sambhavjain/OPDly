@@ -10,6 +10,7 @@ from ninja.errors import HttpError
 
 from accounts.security import nurse_auth
 from billing.services import bill_out
+from live import events
 from patients.services import age_display
 from visits.models import Order, Visit
 
@@ -74,6 +75,11 @@ def _out(handoff: Handoff) -> HandoffOut:
     return services.handoff_out(found, orders)
 
 
+def _changed(handoff: Handoff) -> None:
+    events.handoffs_changed(handoff.clinic_id)
+    events.visit_changed(handoff.clinic_id, handoff.visit_id)
+
+
 @router.post("", response={201: HandoffOut})
 def pass_on(request: HttpRequest, data: HandoffIn):
     """Pass the patient, or one section of the visit, to someone on staff or to the nurses."""
@@ -93,6 +99,7 @@ def pass_on(request: HttpRequest, data: HandoffIn):
         message=" ".join(data.message.split()),
         created_by=user,
     )
+    _changed(handoff)
     return Status(201, _out(handoff))
 
 
@@ -107,4 +114,8 @@ def mark_done(request: HttpRequest, handoff_id: int, data: DoneIn):
     elif not data.done:
         handoff.done_at, handoff.done_by = None, None
     handoff.save(update_fields=["done_at", "done_by", "updated_at"])
+    _changed(handoff)
+    # The patient's status page says "go to the nurse" until this one is done.
+    if handoff.at_finish:
+        events.queue_changed(handoff.clinic_id)
     return _out(handoff)

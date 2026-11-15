@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api, type Schemas, unwrap } from '@/api/client'
 import type { Me } from '@/lib/auth'
+import { usePollInterval } from '@/lib/live'
 
 export type Handoff = Schemas['HandoffOut']
 export type HandoffItem = Schemas['HandoffListItem']
@@ -21,7 +22,7 @@ export const SECTIONS: { value: NonNullable<Section>; label: string }[] = [
   { value: 'tests', label: 'Tests' },
 ]
 
-// Live updates arrive by polling until slice 7.
+// How often to check when no live updates are arriving (D-0016).
 const POLL_MS = 10_000
 
 /** Hand-offs to the logged-in user or to the nurses: open ones, and those done today. */
@@ -29,7 +30,7 @@ export function useHandoffs() {
   return useQuery({
     queryKey: ['handoffs'],
     queryFn: () => unwrap(api.GET('/api/handoffs')),
-    refetchInterval: POLL_MS,
+    refetchInterval: usePollInterval(POLL_MS),
   })
 }
 

@@ -1,5 +1,7 @@
+import logging
 from datetime import date
 
+import redis
 from django.conf import settings
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
@@ -10,6 +12,7 @@ from ninja.throttling import AnonRateThrottle
 from accounts.permissions import allowed_out
 from accounts.security import nurse_auth
 from clinics.models import Clinic
+from handoffs.services import with_the_nurses
 from patients.models import Patient
 from patients.schemas import patient_out
 from patients.services import MatchQuery, age_display, find_candidates
@@ -38,6 +41,20 @@ public_router = Router(tags=["public"], auth=None)
 router = Router(tags=["queue"], auth=nurse_auth)
 
 S = Token.Status
+
+logger = logging.getLogger(__name__)
+
+
+class JoinThrottle(AnonRateThrottle):
+    """The QR form's rate limit, counted in Redis. With Redis away nobody is limited: a
+    patient turned away is worse, and joining still takes the day's code (D-0016)."""
+
+    def allow_request(self, request: HttpRequest) -> bool:
+        try:
+            return super().allow_request(request)
+        except redis.RedisError as exc:
+            logger.warning("QR form not rate limited: %s", exc)
+            return True
 
 
 def token_out(token: Token, today) -> TokenOut:
@@ -121,7 +138,7 @@ def public_clinic(request: HttpRequest, slug: str):
 @public_router.post(
     "/clinics/{slug}/join",
     response={200: JoinOut, 201: JoinOut},
-    throttle=[AnonRateThrottle(settings.PUBLIC_JOIN_RATE)],
+    throttle=[JoinThrottle(settings.PUBLIC_JOIN_RATE)],
 )
 def public_join(request: HttpRequest, slug: str, data: JoinIn):
     clinic = _public_clinic(slug)
@@ -165,6 +182,7 @@ def public_token(request: HttpRequest, status_key: str):
         date=token.day.date,
         ahead=ahead,
         now_serving=now_serving,
+        go_to_nurse=token.status == S.DONE and with_the_nurses(token),
     )
 
 

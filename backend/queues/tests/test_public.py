@@ -3,6 +3,8 @@
 from datetime import datetime
 
 import pytest
+import redis
+from ninja.throttling import SimpleRateThrottle
 
 from conftest import IST, intake
 from queues.models import QueueDay
@@ -24,6 +26,17 @@ def code(queue) -> str:
 def join(client, code: str, device_key: str = "device-1", **fields):
     body = {**intake(**fields), "code": code, "device_key": device_key, "language": "en"}
     return client.post_json("/public/clinics/test/join", body)
+
+
+def test_patients_can_still_join_with_redis_away(anon, code, monkeypatch):
+    """The rate limit counts in Redis. A patient turned away by that is worse than no limit."""
+
+    class Away:
+        def get(self, *args, **kwargs):
+            raise redis.ConnectionError("Redis is away")
+
+    monkeypatch.setattr(SimpleRateThrottle, "cache", Away())
+    assert join(anon, code).status_code == 201
 
 
 def test_clinic_info(anon, clinic):

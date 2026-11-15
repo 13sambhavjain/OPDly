@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { api, ApiError, type Schemas, unwrap } from '@/api/client'
 import { formatDate } from '@/lib/format'
+import { usePollInterval } from '@/lib/live'
+import { randomUUID } from '@/lib/random'
 
 export type Visit = Schemas['VisitOut']
 // The API marks lists with defaults as optional; the server always sends them.
@@ -20,15 +22,16 @@ export type Medicine = Schemas['MedicineItem']
 export type Order = Schemas['OrderItem']
 export type ProcedureItem = Schemas['ProcedureItem']
 
-export const newUid = () => crypto.randomUUID()
+export const newUid = () => randomUUID()
 
 export function useVisit(visitId: number) {
   return useQuery({
     queryKey: ['visit', visitId],
     queryFn: () =>
       unwrap(api.GET('/api/visits/{visit_id}', { params: { path: { visit_id: visitId } } })),
-    // Picks up what another device wrote; useVisitDraft merges it in.
-    refetchInterval: REFRESH_MS,
+    // Picks up what another device wrote; useVisitDraft merges it in. A live update
+    // usually says so first; this is for when none arrives (D-0016).
+    refetchInterval: usePollInterval(REFRESH_MS),
   })
 }
 
@@ -128,7 +131,7 @@ export type SaveStatus =
 
 // Wait this long after the last keystroke before saving.
 const SAVE_DELAY_MS = 1000
-// Check for changes made on another device this often.
+// Without live updates, check for changes made on another device this often.
 const REFRESH_MS = 10_000
 
 /** JSON with object keys sorted, so equal content always gives equal text. */
@@ -316,8 +319,8 @@ export function useVisitDraft(visit: Visit, visitFields: FieldDef[], invalid: st
     return queue.current
   }, [absorb, queryClient, stop, visit.id])
 
-  // The visit is refetched every few seconds (useVisit). A newer version from
-  // another device is merged in, after any save already under way.
+  // The visit is refetched when another device saves it (useVisit). A newer version
+  // is merged in, after any save already under way.
   useEffect(() => {
     if (visit.version > version.current) {
       queue.current = queue.current.then(() => absorb(visit))

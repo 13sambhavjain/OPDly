@@ -11,6 +11,7 @@ from accounts.models import User
 from accounts.permissions import Action, can
 from clinics.models import Clinic
 from clinics.settings_schema import WEEKDAYS, OpdWindow, QueueSettings
+from live import events
 from patients.models import Patient
 from patients.services import next_clinic_patient_id
 
@@ -114,6 +115,7 @@ def set_joining(user: User, queue: Queue, mode: str) -> QueueState:
     state = current_state(queue)
     state.day.joining = mode
     state.day.save(update_fields=["joining"])
+    events.queue_changed(queue.clinic_id)
     return state
 
 
@@ -131,6 +133,7 @@ def create_token(
     last = Token.objects.filter(queue=state.queue, session_start=state.session_start).aggregate(
         last=Max("number")
     )["last"]
+    events.queue_changed(state.queue.clinic_id)
     return Token.objects.create(
         clinic_id=state.queue.clinic_id,
         queue=state.queue,
@@ -224,6 +227,7 @@ def apply_action(user: User, token_id: int, action: str) -> Token:
     if result == S.CALLED:
         token.called_at = timezone.now()
     token.save()
+    events.queue_changed(token.clinic_id)
     return token
 
 
@@ -234,6 +238,7 @@ def link_patient(user: User, token_id: int, patient: Patient) -> Token:
     token.patient = patient
     token.match = Token.Match.LINKED
     token.save()
+    events.queue_changed(token.clinic_id)
     return token
 
 
@@ -256,4 +261,5 @@ def create_patient_from_intake(user: User, token_id: int) -> Token:
     )
     token.match = Token.Match.NEW
     token.save()
+    events.queue_changed(token.clinic_id)
     return token

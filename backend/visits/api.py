@@ -13,6 +13,7 @@ from accounts.security import doctor_auth, nurse_auth
 from billing.services import bill_out, fix_prices
 from handoffs import services as handoff_services
 from handoffs.schemas import TaskOut
+from live import editing, events
 from medicines.models import Drug
 from medicines.rules import Facts, clean_visit_values, suggest
 from medicines.schemas import SuggestionOut, suggestion_out
@@ -101,6 +102,13 @@ def _can_reopen(visit: Visit, user: User) -> bool:
     return clinic.local_date(visit.started_at) == clinic.local_now().date()
 
 
+def _status_changed(visit: Visit) -> None:
+    """Finished or reopened: the queue, the Tasks screen and the visit all show it."""
+    events.queue_changed(visit.clinic_id)
+    events.handoffs_changed(visit.clinic_id)
+    events.visit_changed(visit.clinic_id, visit.pk)
+
+
 def _visit(request: HttpRequest, visit_id: int, for_update: bool = False) -> Visit:
     visits = Visit.objects.select_related("patient__clinic", "token")
     if for_update:
@@ -133,6 +141,7 @@ def start_visit(request: HttpRequest, data: StartVisitIn):
         doctor=user if user.has_role(Role.DOCTOR) else None,
         started_by=user,
     )
+    events.queue_changed(user.clinic_id)
     return Status(201, visit_out(visit, user))
 
 
@@ -159,6 +168,10 @@ def save_visit(request: HttpRequest, visit_id: int, data: VisitIn):
         raise HttpError(
             409, "This visit was changed on another device. Reload to see the latest."
         ) from None
+    events.visit_changed(visit.clinic_id, visit.pk, visit.version)
+    # The Tasks screen shows these rows. This runs as people type, so only then.
+    if visit.handoffs.exists():
+        events.handoffs_changed(visit.clinic_id)
     return visit_out(visit, request.auth)
 
 
@@ -214,10 +227,14 @@ def discard_visit(request: HttpRequest, visit_id: int):
     if visit.status != Visit.Status.IN_PROGRESS or visit.completed_at is not None:
         raise HttpError(409, "A finished visit can't be discarded.")
     token = visit.token
+    clinic_id, gone = visit.clinic_id, visit.pk
     visit.delete()
     if token:
         token.status = Token.Status.MISSED
         token.save(update_fields=["status", "updated_at"])
+    events.queue_changed(clinic_id)
+    events.visit_changed(clinic_id, gone)
+    editing.clear_after_commit(gone)
     return Status(204, None)
 
 
@@ -239,6 +256,7 @@ def set_test_result(request: HttpRequest, visit_id: int, uid: UUID, data: TestRe
         )
     else:
         TestResult.objects.filter(order=order).delete()
+    events.visit_changed(visit.clinic_id, visit.pk)
     return visit_out(visit, user)
 
 
@@ -278,6 +296,8 @@ def finish_visit(request: HttpRequest, visit_id: int, data: FinishIn):
     fix_prices(visit, settings)
     if data.handoff == "nurses":
         handoff_services.hand_off_at_finish(visit, user, to_user, data.message)
+    _status_changed(visit)
+    editing.clear_after_commit(visit.pk)
     return visit_out(visit, user)
 
 
@@ -300,6 +320,7 @@ def reopen_visit(request: HttpRequest, visit_id: int):
     if visit.token and visit.token.status == Token.Status.DONE:
         visit.token.status = Token.Status.IN_VISIT
         visit.token.save(update_fields=["status", "updated_at"])
+    _status_changed(visit)
     return visit_out(visit, request.auth)
 
 
@@ -324,4 +345,6 @@ def mark_task(request: HttpRequest, visit_id: int, uid: UUID, data: TaskIn):
     elif not data.done:
         order.done_at, order.done_by = None, None
     order.save(update_fields=["done_at", "done_by", "changed_after_done", "updated_at"])
+    events.visit_changed(visit.clinic_id, visit.pk)
+    events.handoffs_changed(visit.clinic_id)
     return handoff_services.task_out(order)

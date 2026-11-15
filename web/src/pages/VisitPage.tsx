@@ -8,7 +8,7 @@ import {
   RotateCcw,
   Send,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import {
   Link,
   useBeforeUnload,
@@ -19,6 +19,7 @@ import {
 } from 'react-router'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { EditingSection } from '@/components/visit/EditingSection'
 import { EditPatientDialog } from '@/components/EditPatientDialog'
 import { HandoffView } from '@/components/HandoffView'
 import { Badge } from '@/components/ui/badge'
@@ -40,6 +41,7 @@ import { type Column, RowsSection } from '@/components/visit/RowsSection'
 import { TestsSection } from '@/components/visit/TestsSection'
 import { VisitSummary } from '@/components/visit/VisitSummary'
 import { atLeast, useMe } from '@/lib/auth'
+import { SECTION_OF, type SectionName, useEditing } from '@/lib/editing'
 import { formatDate } from '@/lib/format'
 import { copyLabel, optionsFor, type PrintOptions, wantsCopy } from '@/lib/printing'
 import { addRows } from '@/lib/sets'
@@ -268,6 +270,8 @@ function VisitHeader({
   )
 }
 
+const PRESCRIPTION_SECTIONS = ['medicines', 'precautions', 'procedures', 'tests'] as const
+
 function VisitEditor({
   visit,
   form,
@@ -294,12 +298,32 @@ function VisitEditor({
   const [finishing, setFinishing] = useState(false)
   // Set once the visit is discarded, so leaving doesn't try to save it.
   const discarded = useRef(false)
+  // Who is editing which section. Typing in one claims it (D-0016).
+  const editing = useEditing(visit.id)
 
   /** A setter for one part of the draft, e.g. set('notes')('Fever 3 days'). */
   const set =
     <K extends keyof Content>(key: K) =>
-    (value: Content[K]) =>
+    (value: Content[K]) => {
+      editing.touch(SECTION_OF[key])
       setDraft((d) => ({ ...d, [key]: value }))
+    }
+
+  // Whoever asked gets what was typed here: save first.
+  async function passOver(section: SectionName) {
+    await save()
+    await editing.passOver(section)
+  }
+
+  /** One section's wrapper: read-only while someone else has it, and asked for from here. */
+  const section = (name: SectionName, children: ReactNode) => (
+    <EditingSection section={name} editing={editing} onPassOver={passOver}>
+      {children}
+    </EditingSection>
+  )
+
+  // A prescription set writes in these sections, so it waits for whoever has one.
+  const setsBlockedBy = PRESCRIPTION_SECTIONS.map(editing.heldElsewhere).find(Boolean)?.name
 
   // Leaving the screen saves first. If that fails, ask before dropping changes.
   const blocker = useBlocker(
@@ -351,110 +375,136 @@ function VisitEditor({
 
   return (
     <>
-      {form.visit_fields.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Visit details</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
-            {form.visit_fields.map((field) => (
-              <FieldInput
-                key={field.key}
-                field={field}
-                value={draft.extra[field.key]}
-                onChange={(value) =>
-                  setDraft((d) => {
-                    const extra = { ...d.extra }
-                    if (value === undefined) delete extra[field.key]
-                    else extra[field.key] = value
-                    return { ...d, extra }
-                  })
-                }
-                onProblem={(message) =>
-                  setProblems((p) => {
-                    const next = { ...p }
-                    if (message) next[field.key] = message
-                    else delete next[field.key]
-                    return next
-                  })
-                }
-              />
-            ))}
-          </CardContent>
-        </Card>
+      {form.visit_fields.length > 0 &&
+        section(
+          'details',
+          <Card>
+            <CardHeader>
+              <CardTitle>Visit details</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
+              {form.visit_fields.map((field) => (
+                <FieldInput
+                  key={field.key}
+                  field={field}
+                  value={draft.extra[field.key]}
+                  onChange={(value) => {
+                    editing.touch('details')
+                    setDraft((d) => {
+                      const extra = { ...d.extra }
+                      if (value === undefined) delete extra[field.key]
+                      else extra[field.key] = value
+                      return { ...d, extra }
+                    })
+                  }}
+                  onProblem={(message) =>
+                    setProblems((p) => {
+                      const next = { ...p }
+                      if (message) next[field.key] = message
+                      else delete next[field.key]
+                      return next
+                    })
+                  }
+                />
+              ))}
+            </CardContent>
+          </Card>,
+        )}
+
+      {section(
+        'symptoms',
+        <RowsSection
+          id="symptoms"
+          title="Symptoms"
+          rows={draft.symptoms}
+          columns={symptomColumns}
+          blank={{ name: '', duration: '' }}
+          addLabel="Add symptom"
+          note={draft.symptoms_note}
+          onRows={set('symptoms')}
+          onNote={set('symptoms_note')}
+        />,
       )}
 
-      <RowsSection
-        id="symptoms"
-        title="Symptoms"
-        rows={draft.symptoms}
-        columns={symptomColumns}
-        blank={{ name: '', duration: '' }}
-        addLabel="Add symptom"
-        note={draft.symptoms_note}
-        onRows={set('symptoms')}
-        onNote={set('symptoms_note')}
-      />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Analysis and notes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Textarea
-            aria-label="Analysis and notes"
-            rows={4}
-            placeholder="Findings, diagnosis, advice…"
-            value={draft.notes}
-            onChange={(e) => set('notes')(e.target.value)}
-          />
-        </CardContent>
-      </Card>
+      {section(
+        'notes',
+        <Card>
+          <CardHeader>
+            <CardTitle>Analysis and notes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              aria-label="Analysis and notes"
+              rows={4}
+              placeholder="Findings, diagnosis, advice…"
+              value={draft.notes}
+              onChange={(e) => set('notes')(e.target.value)}
+            />
+          </CardContent>
+        </Card>,
+      )}
 
       <PrescriptionSetsCard
         visit={visit}
         draft={draft}
         canSaveSet={canFinish}
+        blockedBy={setsBlockedBy}
         onAdd={(rows, label) => {
-          const { added } = addRows(draft, rows)
+          const { added, content } = addRows(draft, rows)
           if (added === 0) return toast.info(`Everything from ${label} is already here`)
+          for (const name of PRESCRIPTION_SECTIONS) {
+            if (content[name].length !== draft[name].length) editing.touch(name)
+          }
           setDraft((d) => addRows(d, rows).content)
           toast.success(`Added ${added} ${added === 1 ? 'row' : 'rows'} from ${label}`)
         }}
       />
-      <MedicinesSection
-        visitId={visit.id}
-        rows={draft.medicines}
-        extra={draft.extra}
-        note={draft.medicines_note}
-        onRows={set('medicines')}
-        onNote={set('medicines_note')}
-      />
-      <RowsSection
-        id="precautions"
-        title="Precautions"
-        rows={draft.precautions}
-        columns={[{ key: 'name', label: 'Precaution' }]}
-        blank={{ name: '', note: '' }}
-        addLabel="Add precaution"
-        note={draft.precautions_note}
-        onRows={set('precautions')}
-        onNote={set('precautions_note')}
-      />
-      <ProceduresSection
-        rows={draft.procedures}
-        note={draft.procedures_note}
-        onRows={set('procedures')}
-        onNote={set('procedures_note')}
-      />
-      <TestsSection
-        visit={visit}
-        rows={draft.tests}
-        note={draft.tests_note}
-        canWriteResults
-        onRows={set('tests')}
-        onNote={set('tests_note')}
-      />
+      {section(
+        'medicines',
+        <MedicinesSection
+          visitId={visit.id}
+          rows={draft.medicines}
+          savedUids={new Set((visit.content.medicines ?? []).map((m) => m.uid))}
+          extra={draft.extra}
+          note={draft.medicines_note}
+          onRows={set('medicines')}
+          onNote={set('medicines_note')}
+        />,
+      )}
+      {section(
+        'precautions',
+        <RowsSection
+          id="precautions"
+          title="Precautions"
+          rows={draft.precautions}
+          columns={[{ key: 'name', label: 'Precaution' }]}
+          blank={{ name: '', note: '' }}
+          addLabel="Add precaution"
+          note={draft.precautions_note}
+          onRows={set('precautions')}
+          onNote={set('precautions_note')}
+        />,
+      )}
+      {section(
+        'procedures',
+        <ProceduresSection
+          rows={draft.procedures}
+          note={draft.procedures_note}
+          onRows={set('procedures')}
+          onNote={set('procedures_note')}
+        />,
+      )}
+      {section(
+        'tests',
+        <TestsSection
+          visit={visit}
+          rows={draft.tests}
+          note={draft.tests_note}
+          canWriteResults
+          onRows={set('tests')}
+          onNote={set('tests_note')}
+        />,
+      )}
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background px-4 py-3 sm:mx-0 sm:rounded-lg sm:border">
         <SaveState status={status} onRetry={save} />
@@ -484,6 +534,7 @@ function VisitEditor({
       {finishing && (
         <FinishDialog
           visit={visit}
+          otherEditors={editing.otherEditors}
           onClose={() => setFinishing(false)}
           onPrint={(copy) => onPrint(optionsFor(copy), true)}
         />

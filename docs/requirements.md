@@ -37,6 +37,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 - The doctor sees the queue with basic details and chooses who goes next. The doctor can optionally notify the patient, through a live status page on the patient's phone or a notification, or simply call the name.
 - The status page link shows only the token number, because links get forwarded. The patient's name appears only on the phone that filled in the form, read from that phone and never sent by the server, so a parent who registered several children can tell their tokens apart.
 - Every queue rule above is a clinic setting.
+- Screens update by themselves, within a moment of a change: the queue, the waiting-room screen, the status page, an open visit and the Tasks screen. Without a live connection they check every few seconds instead. See [D-0016](decisions/0016-live-updates.md).
 
 ## 2. Patient details and matching
 
@@ -70,6 +71,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 - A visit that isn't finished can be discarded when the patient leaves before the checkup. Its token goes back to "missed". Finished visits can't be deleted.
 - One visit covers the patient's stay in the OPD that day, for example going for a test and coming back with the result. A doctor can reopen a visit finished the same day; a new problem gets a new token and a new visit. See [D-0014](decisions/0014-billing-and-handoff.md).
 - While a visit is in progress, everything in it can be changed. The visit is saved as people type. If a doctor and a nurse change different sections at the same time, both changes are kept. If they change the same section, the screen says so and asks to reload, instead of overwriting either copy. See [D-0009](decisions/0009-visit-record-storage.md).
+- One device edits a section at a time. The others see who is editing it, the section is read-only for them, and they can ask for it. It passes over when the editor agrees or stops typing, and is free for anyone 20 seconds after the last keystroke. See [D-0016](decisions/0016-live-updates.md).
 - Who may write in a visit and in the patient's history is a clinic permission (see Roles). Everyone on staff can read them.
 - **Prescription sets:** the doctor's own sets, starting from a ready-made list the doctor can edit. Sets are suggested by symptom tags the doctor assigns. There is also "repeat last prescription". See [D-0013](decisions/0013-prescription-sets-and-tests.md).
   - Using a set adds the medicines, precautions, procedures and tests the visit doesn't have yet. A medicine without a dose in the set gets one as if picked (§4).
@@ -95,6 +97,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 ## 6. Hand-off
 
 - When the visit is done, the doctor sends it either to the nurses or straight to the patient, choosing each time. It can go to every nurse or to one staff member, with a message.
+- A patient sent to the nurses sees "go to the nurse" on their status page until the nurses mark them done.
 - **Nurse task list:** medicines to give, procedures to do and precautions to explain, each marked done as it's completed, by whoever did it, also after the visit is finished.
   - A task whose row changes after it was marked done (a new dose, say) is no longer done, and shows as updated, so it is done again.
   - Marking a patient done with tasks not ticked asks first, naming them; it can still be done.

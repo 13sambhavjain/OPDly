@@ -63,6 +63,8 @@ class PublicTokenOut(Schema):
     date: date
     ahead: int
     now_serving: list[int]
+    # The doctor is done and sent the patient to the nurses, who haven't finished yet.
+    go_to_nurse: bool
 
 
 class TokenOut(Schema):

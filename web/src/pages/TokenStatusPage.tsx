@@ -6,11 +6,16 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Card, CardContent } from '@/components/ui/card'
 import { useLang } from '@/lib/i18n'
+import { usePollInterval, useTokenLive } from '@/lib/live'
 import { tokenName } from '@/lib/myTokens'
 import { cn } from '@/lib/utils'
 
-type Status = Schemas['PublicTokenOut']['status']
+type PublicToken = Schemas['PublicTokenOut']
+type Status = PublicToken['status']
 const FINISHED: Status[] = ['done', 'cancelled', 'expired']
+
+/** Nothing more can happen: finished, and not on the way to the nurses. */
+const isOver = (token: PublicToken) => FINISHED.includes(token.status) && !token.go_to_nurse
 
 /** The patient's live status page, opened after joining. */
 export function TokenStatusPage() {
@@ -23,6 +28,7 @@ export function TokenStatusPage() {
   const [lang, setLang, t] = useLang()
   // Only on the phone that joined; the server never sends the name.
   const [name] = useState(() => tokenName(statusKey))
+  const pollEvery = usePollInterval(5000)
 
   const token = useQuery({
     queryKey: ['public-token', statusKey],
@@ -32,12 +38,14 @@ export function TokenStatusPage() {
           params: { path: { status_key: statusKey } },
         }),
       ),
-    // Check every 5 seconds until the visit is over.
-    refetchInterval: (query) =>
-      query.state.data && FINISHED.includes(query.state.data.status) ? false : 5000,
+    // Keep checking until the visit is over. The stream below says when to look sooner.
+    refetchInterval: (query) => (query.state.data && isOver(query.state.data) ? false : pollEvery),
   })
 
   const data = token.data
+  useTokenLive(statusKey, data !== undefined && !isOver(data))
+  // Called in, or sent on to the nurses: where the patient has to go now.
+  const goNow = data?.status === 'called' || data?.go_to_nurse
   return (
     <div className="min-h-svh bg-muted/40">
       <div className="mx-auto max-w-md px-4 py-6">
@@ -59,18 +67,13 @@ export function TokenStatusPage() {
                 <AlertDescription>{t.alreadyJoined}</AlertDescription>
               </Alert>
             )}
-            <Card className={cn(data.status === 'called' && 'ring-2 ring-green-600')}>
+            <Card className={cn(goNow && 'ring-2 ring-green-600')}>
               <CardContent className="grid justify-items-center gap-2 py-6 text-center">
                 {name && <p className="text-lg font-medium">{name}</p>}
                 <p className="text-sm text-muted-foreground">{t.yourToken}</p>
                 <p className="text-7xl font-bold tabular-nums">{data.number}</p>
-                <p
-                  className={cn(
-                    'text-lg font-medium',
-                    data.status === 'called' && 'text-green-700',
-                  )}
-                >
-                  {t[data.status]}
+                <p className={cn('text-lg font-medium', goNow && 'text-green-700')}>
+                  {data.go_to_nurse ? t.goToNurse : t[data.status]}
                 </p>
                 {data.status === 'waiting' && (
                   <p className="text-muted-foreground">
@@ -84,7 +87,7 @@ export function TokenStatusPage() {
                 {t.nowWithDoctor}: {data.now_serving.join(', ')}
               </p>
             )}
-            {!FINISHED.includes(data.status) && (
+            {!isOver(data) && (
               <p className="text-center text-xs text-muted-foreground">{t.keepOpen}</p>
             )}
             <Link

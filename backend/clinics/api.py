@@ -9,6 +9,7 @@ from accounts.models import Role, User
 from accounts.permissions import ACTIONS, Action, can_see_cost
 from accounts.security import doctor_auth, nurse_auth
 from billing.schemas import money
+from live import events
 from patients.models import Relation
 from patients.schemas import RelationName
 
@@ -98,6 +99,7 @@ def set_permissions(request: HttpRequest, data: PermissionsIn):
     except ValidationError as exc:
         raise HttpError(422, str(exc)) from exc
     clinic.save(update_fields=["settings"])
+    events.settings_changed(clinic.pk)
     return _permissions(clinic)
 
 
@@ -147,6 +149,7 @@ def set_billing_settings(request: HttpRequest, data: BillingSettingsIn):
     except ValidationError as exc:
         raise HttpError(422, str(exc)) from exc
     clinic.save(update_fields=["settings"])
+    events.settings_changed(clinic.pk)
     return _billing(request)
 
 
@@ -216,6 +219,7 @@ def set_printing_settings(request: HttpRequest, data: PrintSettingsIn):
     settings["printing"]["header_lines"] = tidy.header_lines
     settings["printing"]["footer"] = tidy.footer
     clinic.save(update_fields=["settings"])
+    events.settings_changed(clinic.pk)
     return _printing(clinic)
 
 

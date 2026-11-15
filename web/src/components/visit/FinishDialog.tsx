@@ -39,10 +39,13 @@ type Where = 'nurses' | 'patient'
  */
 export function FinishDialog({
   visit,
+  otherEditors,
   onClose,
   onPrint,
 }: {
   visit: Visit
+  /** Who else is editing this visit right now. */
+  otherEditors: string[]
   onClose: () => void
   onPrint: (copy: CopyChoice) => void
 }) {
@@ -106,6 +109,15 @@ export function FinishDialog({
         </DialogHeader>
 
         <div className="grid gap-4">
+          {otherEditors.length > 0 && (
+            <p
+              role="alert"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+            >
+              {otherEditors.join(', ')} {otherEditors.length === 1 ? 'is' : 'are'} still editing
+              this visit. Anything not saved yet won't be kept.
+            </p>
+          )}
           {bill && (
             <div className="grid gap-2 rounded-lg border p-3">
               <p className="text-sm font-medium">Bill: {formatMoney(bill.total)}</p>

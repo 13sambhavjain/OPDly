@@ -38,17 +38,32 @@ sh scripts/services.sh stop
 ## Running the app
 Two processes, each in its own terminal (after `source scripts/env.sh`):
 ```sh
-cd backend && python manage.py runserver    # API and admin on localhost:8000
-cd web && npm run dev                       # web app on localhost:5173
+cd backend && uvicorn config.asgi:application --reload --timeout-graceful-shutdown 2   # API and admin on localhost:8000
+cd web && npm run dev                                                                   # web app on localhost:5173
 ```
 Open http://localhost:5173. The web dev server forwards `/api`, `/admin` and `/static` to the backend, so the browser sees one origin and the session and CSRF cookies work as they will in production.
 
+The backend needs an ASGI server for its live updates ([D-0016](decisions/0016-live-updates.md)). `--timeout-graceful-shutdown` stops a reload from waiting for open streams to end. `python manage.py runserver` still works, but screens then fall back to checking every few seconds.
+
 To run a second pair beside the first, give each its own port:
 ```sh
-cd backend && python manage.py runserver 8001
+cd backend && uvicorn config.asgi:application --reload --timeout-graceful-shutdown 2 --port 8001
 cd web && OPDLY_WEB_PORT=5174 OPDLY_BACKEND=http://localhost:8001 npm run dev
 ```
 The web dev server stops with an error when its port is taken, rather than moving to another one.
+
+To try two people on one computer, log in at `localhost:5173` in one tab and at `127.0.0.1:5173` in another: they are different sites to the browser, so they keep separate logins. The web dev server has to be listening on that address (`npm run dev -- --host 127.0.0.1`). A tab in the background closes its stream, so keep the windows side by side.
+
+### On a phone
+A phone on the same Wi-Fi can't open `localhost`, and the waiting-room screen's QR code points at whatever address the screen was opened on. So run a pair that the Wi-Fi can reach, beside the usual one (macOS; on Linux, use the computer's address from `hostname -I`):
+```sh
+cd backend && DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,$(ipconfig getifaddr en0) uvicorn config.asgi:application --reload --timeout-graceful-shutdown 2 --port 8001
+cd web && OPDLY_WEB_PORT=5174 OPDLY_BACKEND=http://localhost:8001 npm run dev -- --host 0.0.0.0
+```
+Then open `http://<the computer's address>:5174/display` on the computer, log in, and scan its QR code with the phone. Both pairs share the database and Redis, so a patient who joins on the phone shows up live on a queue open at `localhost:5173`.
+- The web dev server then answers anyone on the Wi-Fi, and the backend runs with `DJANGO_DEBUG=true`. Use it with demo data only, on a network you trust, and stop it afterwards.
+- The page is plain `http://`, so the browser treats it as not secure: features such as `crypto.randomUUID` are missing there (`web/src/lib/random.ts` covers that one).
+- If the phone can't load the page, check that it's on the same Wi-Fi (not mobile data or a guest network) and that the Mac's firewall allows Node.
 
 ## Demo data
 ```sh
@@ -66,19 +81,19 @@ Never load real patient data into a development database.
 
 ## Tests and checks
 ```sh
-cd backend && pytest        # backend tests, against a throwaway PostgreSQL database
+cd backend && pytest        # backend tests, against a throwaway PostgreSQL database and the local Redis
 ruff check backend && ruff format --check backend
 cd web && npm run build     # type check and production build
 cd web && npm run lint
 ```
-The backend tests call the API over HTTP, the way the web app does, rather than calling functions inside a module. A module can be rewritten from scratch and checked against the same tests.
+The backend tests call the API over HTTP, the way the web app does, rather than calling functions inside a module. A module can be rewritten from scratch and checked against the same tests. The tests in `backend/live` use the real Redis, each under a prefix of its own, so a running development server doesn't disturb them.
 
 ## API types
 The web app's request and response types are generated from the backend's OpenAPI schema. After changing an endpoint or schema in the backend, regenerate them:
 ```sh
 cd web && npm run api:types
 ```
-This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit both. A type error in the web app after regenerating means the front end and the API disagree.
+This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit both. A type error in the web app after regenerating means the front end and the API disagree. The two event streams aren't in the schema; `web/src/lib/live.ts` has their types by hand.
 
 ## Code layout
 
@@ -96,9 +111,10 @@ This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit bot
 | `backend/billing` | A visit's bill: its lines and total (`services.py` works them out), changing, locking and collecting it |
 | `backend/handoffs` | Patients and sections passed to the nurses or one person, and the task list built from a visit's rows |
 | `backend/printing` | Printed visits: what goes on the patient's copy, the full record and the receipt (`services.py`), the A4 page (`templates/printing`), and the PDF (`pdf.py`, WeasyPrint) |
+| `backend/live` | Live updates: publishing events (`events.py`), the streams screens listen on (`streams.py`), and who is editing which section of a visit (`editing.py`) |
 | `web/src/pages` | One file per screen |
 | `web/src/components` | Shared pieces; `components/visit` holds the visit screen's parts, `components/ui` the shadcn/ui components |
-| `web/src/lib` | Login, queue and visit data (including saving as the doctor types), bills, hand-offs and tasks, printing, text in Hindi and English, formatting |
+| `web/src/lib` | Login, queue and visit data (including saving as the doctor types), live updates and who is editing, bills, hand-offs and tasks, printing, text in Hindi and English, formatting |
 | `web/src/api` | The API client and the generated types |
 
 In each backend app, `models.py` holds the tables, `services.py` the rules, `schemas.py` the request and response shapes, `api.py` the endpoints, and `tests/` the tests. Small apps keep their shapes in `api.py`.
