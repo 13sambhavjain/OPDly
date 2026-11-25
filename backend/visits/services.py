@@ -148,11 +148,23 @@ def _save_orders(visit: Visit, data: VisitIn):
         reopen_handoffs(visit, undone_kinds)
 
 
-def save_content(visit: Visit, data: VisitIn, clinic_settings) -> None:
+def by_section(content: VisitContent) -> dict[str, object]:
+    """A visit's content cut into the sections of the visit screen (live.editing.Section)."""
+    c = content.model_dump(mode="json")
+    return {
+        "details": c["extra"],
+        "symptoms": [c["symptoms"], c["symptoms_note"]],
+        "notes": c["notes"],
+        **{section: [c[section], c[f"{section}_note"]] for section in ORDER_SECTIONS},
+    }
+
+
+def save_content(visit: Visit, data: VisitIn, clinic_settings, user) -> None:
     """Replace what the doctor wrote. Raises StaleVersion or FieldError.
 
     `visit` must have been loaded with select_for_update, so two saves can't
-    both pass the version check.
+    both pass the version check. The sections `user` changed join the visit's
+    `written_by`.
     """
     if visit.version != data.version:
         raise StaleVersion
@@ -161,6 +173,7 @@ def save_content(visit: Visit, data: VisitIn, clinic_settings) -> None:
     if len(uids) != len(set(uids)) or len(symptom_uids) != len(set(symptom_uids)):
         raise FieldError("Two rows have the same ID. Reload the page.")
     check_list_ids(visit.clinic_id, data.medicines, data.tests, data.procedures)
+    before = by_section(content_out(visit))
     visit.extra = merge_values(clinic_settings.extra_fields.visit, visit.extra, data.extra)
     visit.symptoms = [s.model_dump(mode="json") for s in data.symptoms]
     for note in SECTION_NOTES:
@@ -168,6 +181,15 @@ def save_content(visit: Visit, data: VisitIn, clinic_settings) -> None:
     visit.version += 1
     visit.save()
     _save_orders(visit, data)
+    after = by_section(content_out(visit))
+    changed = [section for section in after if after[section] != before[section]]
+    if changed:
+        written = dict(visit.written_by)
+        for section in changed:
+            if user.pk not in written.get(section, []):
+                written[section] = [*written.get(section, []), user.pk]
+        visit.written_by = written
+        visit.save(update_fields=["written_by"])
 
 
 def missing_before_finish(visit: Visit, clinic_settings) -> list[str]:

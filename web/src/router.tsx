@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { StaffLayout } from '@/components/StaffLayout'
+import { ActivityPage } from '@/pages/ActivityPage'
 import { DisplayPage } from '@/pages/DisplayPage'
 import { JoinPage } from '@/pages/JoinPage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
       { path: '/sets/new', element: <SetPage /> },
       { path: '/sets/:setId', element: <SetPage /> },
       { path: '/settings', element: <SettingsPage /> },
+      { path: '/activity', element: <ActivityPage /> },
     ],
   },
   { element: <StaffLayout bare />, children: [{ path: '/display', element: <DisplayPage /> }] },

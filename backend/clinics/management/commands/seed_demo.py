@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Role, User
+from activity.models import OutboxEntry
 from billing.models import Bill
 from catalogue.models import LabTest, Procedure
 from catalogue.starter import load_starter_procedures, load_starter_tests
@@ -167,6 +168,8 @@ class Command(BaseCommand):
         )
 
     def _delete(self, clinic: Clinic):
+        # The demo clinic's log entries waiting in PostgreSQL go with it; DynamoDB keeps its copy.
+        OutboxEntry.objects.filter(clinic=clinic).delete()
         Visit.objects.filter(clinic=clinic).delete()
         PrescriptionSet.objects.filter(clinic=clinic).delete()
         DoseRule.objects.filter(clinic=clinic).delete()

@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from accounts.models import Role, User
 from accounts.permissions import ACTIONS, Action, can_see_cost
 from accounts.security import doctor_auth, nurse_auth
+from activity.log import changes, record
 from billing.schemas import money
 from live import events
 from patients.models import Relation
@@ -28,6 +29,17 @@ from .settings_schema import (
 )
 
 router = Router(tags=["clinic"], auth=nurse_auth)
+
+
+def _part(clinic, part: str) -> dict:
+    return getattr(clinic.get_settings(), part).model_dump(mode="json")
+
+
+def _log_change(request: HttpRequest, part: str, before: dict) -> None:
+    """A settings part in the activity log: which settings changed, to what (D-0018)."""
+    changed = changes(before, _part(request.auth.clinic, part))
+    if changed:
+        record(request, "settings_changed", part=part, changed=changed)
 
 
 class RelationOut(Schema):
@@ -99,6 +111,7 @@ def set_permissions(request: HttpRequest, data: PermissionsIn):
     """A doctor changes who may do what. The admin panel can change them too."""
     clinic = request.auth.clinic
     settings = dict(clinic.settings)
+    before = _part(clinic, "permissions")
     settings["permissions"] = {**settings.get("permissions", {}), **data.permissions}
     try:
         clinic.settings = settings
@@ -106,6 +119,7 @@ def set_permissions(request: HttpRequest, data: PermissionsIn):
     except ValidationError as exc:
         raise HttpError(422, str(exc)) from exc
     clinic.save(update_fields=["settings"])
+    _log_change(request, "permissions", before)
     events.settings_changed(clinic.pk)
     return _permissions(clinic)
 
@@ -144,6 +158,7 @@ def billing_settings(request: HttpRequest):
 def set_billing_settings(request: HttpRequest, data: BillingSettingsIn):
     clinic = request.auth.clinic
     settings = dict(clinic.settings)
+    before = _part(clinic, "billing")
     fee = data.consultation_fee
     settings["billing"] = {
         **settings.get("billing", {}),
@@ -156,6 +171,7 @@ def set_billing_settings(request: HttpRequest, data: BillingSettingsIn):
     except ValidationError as exc:
         raise HttpError(422, str(exc)) from exc
     clinic.save(update_fields=["settings"])
+    _log_change(request, "billing", before)
     events.settings_changed(clinic.pk)
     return _billing(request)
 
@@ -210,6 +226,7 @@ def printing_settings(request: HttpRequest):
 def set_printing_settings(request: HttpRequest, data: PrintSettingsIn):
     clinic = request.auth.clinic
     settings = dict(clinic.settings)
+    before = _part(clinic, "printing")
     current = settings.get("printing", {})
     settings["printing"] = {
         **current,
@@ -226,6 +243,7 @@ def set_printing_settings(request: HttpRequest, data: PrintSettingsIn):
     settings["printing"]["header_lines"] = tidy.header_lines
     settings["printing"]["footer"] = tidy.footer
     clinic.save(update_fields=["settings"])
+    _log_change(request, "printing", before)
     events.settings_changed(clinic.pk)
     return _printing(clinic)
 
@@ -266,6 +284,7 @@ def assist_settings(request: HttpRequest):
 def set_assist_settings(request: HttpRequest, data: AssistSettingsIn):
     clinic = request.auth.clinic
     settings = dict(clinic.settings)
+    before = _part(clinic, "assist")
     settings["assist"] = {**settings.get("assist", {}), **data.switches}
     try:
         clinic.settings = settings
@@ -273,6 +292,7 @@ def set_assist_settings(request: HttpRequest, data: AssistSettingsIn):
     except ValidationError as exc:
         raise HttpError(422, str(exc)) from exc
     clinic.save(update_fields=["settings"])
+    _log_change(request, "assist", before)
     events.settings_changed(clinic.pk)
     return _assist(clinic)
 

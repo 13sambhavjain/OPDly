@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  History,
   LoaderCircle,
   Pencil,
   Printer,
@@ -32,6 +33,7 @@ import { FamilyHistoryCard } from '@/components/visit/FamilyHistoryCard'
 import { FieldInput } from '@/components/visit/FieldInput'
 import { FillFromTextCard } from '@/components/visit/FillFromTextCard'
 import { FinishDialog } from '@/components/visit/FinishDialog'
+import { HistoryDialog } from '@/components/visit/HistoryDialog'
 import { MedicinesSection } from '@/components/visit/MedicinesSection'
 import { PassDialog } from '@/components/visit/PassDialog'
 import { PrescriptionSetsCard } from '@/components/visit/PrescriptionSetsCard'
@@ -230,6 +232,7 @@ function VisitHeader({
   const ongoing = patient.conditions.filter((c) => !c.ended_on)
   const [editing, setEditing] = useState(false)
   const [passing, setPassing] = useState(false)
+  const [history, setHistory] = useState(false)
   const inProgress = visit.status === 'in_progress'
   const sentTo = { nurses: 'Sent to the nurses', patient: 'Sent to the patient' }[visit.handoff]
   return (
@@ -257,9 +260,19 @@ function VisitHeader({
         <Button variant="outline" size="sm" onClick={() => setPassing(true)}>
           <Send /> Pass to someone
         </Button>
+        <Button variant="outline" size="sm" onClick={() => setHistory(true)}>
+          <History /> History
+        </Button>
       </div>
       {editing && <EditPatientDialog patient={patient} onClose={() => setEditing(false)} />}
       {passing && <PassDialog visitId={visit.id} onClose={() => setPassing(false)} />}
+      {history && (
+        <HistoryDialog
+          visitId={visit.id}
+          patientId={patient.id}
+          onClose={() => setHistory(false)}
+        />
+      )}
       {ongoing.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {ongoing.map((c) => {

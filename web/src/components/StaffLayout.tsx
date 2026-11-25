@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useLogout, useLogoutOtherDevices, useMe } from '@/lib/auth'
+import { atLeast, useLogout, useLogoutOtherDevices, useMe } from '@/lib/auth'
 import { useHandoffs, waitingFor } from '@/lib/handoffs'
 import { useStaffLive } from '@/lib/live'
 import { cn } from '@/lib/utils'
@@ -47,6 +47,8 @@ export function StaffLayout({ bare = false }: { bare?: boolean }) {
             <NavItem to="/medicines">Medicines</NavItem>
             <NavItem to="/sets">Sets</NavItem>
             <NavItem to="/settings">Settings</NavItem>
+            {/* The clinic's log is the doctor's (D-0018). */}
+            {atLeast(me.role, 'doctor') && <NavItem to="/activity">Activity</NavItem>}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <Button

@@ -124,6 +124,10 @@ function refresher(queryClient: QueryClient) {
   }
 
   function gather(event: LiveEvent) {
+    // A change may have added to the activity log (D-0018). A visit's autosave
+    // (an event with a version) never does, so it doesn't refetch the log.
+    const saved = event.type === 'visit' && event.version !== null
+    if (!saved && event.type !== 'editing' && event.type !== 'job') groups.add('activity')
     switch (event.type) {
       case 'queue':
       case 'handoffs':

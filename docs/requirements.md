@@ -22,6 +22,7 @@ This document is the source of truth for what version 1 does. The reasons behind
   - correct a patient's details and patient fields (nurse)
   - add scans to a patient's record (nurse)
 - Finishing a visit is always the doctor's. A doctor changes the permissions on the Settings screen.
+- Only a doctor sees the clinic's whole activity log (§11).
 - Login in version 1 is described in [D-0003](decisions/0003-login-v1.md).
 
 ## 1. Queue
@@ -136,6 +137,15 @@ This document is the source of truth for what version 1 does. The reasons behind
 - Voice typing from the device's keyboard works in every field.
 - A "fill from text" box takes dictated or typed text and turns it into suggested fields, such as symptoms and durations, medicines and tests. Each is added to the visit only when chosen, and stays editable there. What isn't recognised is offered as a note. A clinic can switch it off. See [D-0017](decisions/0017-scans-and-extraction.md).
 
+## 11. Activity log
+
+- OPDly records who did what: visits started, finished, reopened and discarded; test results; tasks marked done; bills changed, locked and collected; hand-offs; prints; changes to the patient's record and scans; walk-ins and matches; logins; and changes to the clinic's settings. See [D-0018](decisions/0018-activity-log.md).
+- Saving as people type isn't recorded save by save. Finishing a visit records who wrote in which section, and finishing it again after reopening records what was amended.
+- The log holds no clinical content. An entry names what it is about as the record has it now, and an entry deleted from the record shows only that something was deleted.
+- Each entry says which device it came from. On a shared device it can't say which person ([D-0003](decisions/0003-login-v1.md)).
+- Entries can't be changed or deleted in the app, and are kept for at least a year.
+- Anyone on staff sees a visit's history and the patient's, from the visit screen. A doctor sees the clinic's log a day at a time, for everyone or one person.
+
 ## Assumptions for version 1
 
 - The clinic has internet. A basic offline mode is planned for later.
@@ -154,4 +164,5 @@ This document is the source of truth for what version 1 does. The reasons behind
 | Task | One thing a nurse must do for an order: a medicine to give, a procedure to do or a precaution to explain |
 | Hand-off | A patient, or one section of a visit, passed to the nurses or one staff member, shown on their Tasks screen until done |
 | Clinic settings | Everything the clinic decides: fields, lists, rules and switches |
+| Activity log | The record of who did what and when, which can't be changed in the app |
 | LMP | Last menstrual period date, used to calculate pregnancy weeks and due date |

@@ -5,6 +5,7 @@ from ninja.errors import HttpError
 
 from accounts.permissions import can_see_cost
 from accounts.security import doctor_auth, nurse_auth
+from activity.log import record
 
 from .models import DoseRule, Drug
 from .rules import Facts, check_rule, suggest
@@ -86,6 +87,8 @@ def set_rule_status(request: HttpRequest, rule_id: int, data: RuleStatusIn):
             check_rule(rule, settings)
         except ValueError as exc:
             raise HttpError(422, f"Fix the rule before it goes live: {exc}") from None
+    if rule.status != data.status:
+        record(request, "rule_status", rule=rule.pk, drug=rule.drug.name, status=data.status)
     rule.status = data.status
     rule.updated_by = request.auth
     rule.save(update_fields=["status", "updated_by", "updated_at"])

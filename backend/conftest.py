@@ -31,22 +31,24 @@ def local_cache(settings):
 
 @pytest.fixture(autouse=True)
 def no_cloud(settings):
-    """Whatever this machine's .env says, a test starts with no bucket and no queue.
-    The `cloud` fixture gives it both."""
+    """Whatever this machine's .env says, a test starts with no bucket, no queue and
+    no activity table: log entries stay in PostgreSQL. The `cloud` fixture gives it all three."""
     settings.AWS_ENDPOINT_URL = ""
     settings.S3_BROWSER_URL = ""
     settings.SCANS_BUCKET = ""
     settings.EXTRACTION_QUEUE = ""
     settings.EXTRACTION_SERVICE_TOKEN = ""
+    settings.ACTIVITY_TABLE = ""
 
 
 class Cloud:
-    """S3 and SQS as a test sees them, and the extraction service's side of a job."""
+    """S3, SQS and DynamoDB as a test sees them, and the extraction service's side of a job."""
 
     TOKEN = "test-service-token"
 
-    def __init__(self, s3, sqs, bucket: str, queue_url: str):
+    def __init__(self, s3, sqs, dynamodb, bucket: str, queue_url: str, table: str):
         self.s3, self.sqs, self.bucket, self.queue_url = s3, sqs, bucket, queue_url
+        self.dynamodb, self.table = dynamodb, table
         self.service = ApiClient(headers={"Authorization": f"Bearer {self.TOKEN}"})
 
     def queued(self) -> list[dict]:
@@ -62,6 +64,10 @@ class Cloud:
         found = self.s3.list_objects_v2(Bucket=self.bucket)
         return [item["Key"] for item in found.get("Contents", [])]
 
+    def logged(self) -> list[dict]:
+        """Every item in the activity table, as stored."""
+        return self.dynamodb.scan(TableName=self.table)["Items"]
+
     def answer(self, job_id: int, suggestions: list | None = None, **more):
         """Answer a job as the extraction service would."""
         body = {"provider": "test", "suggestions": suggestions or [], **more}
@@ -70,15 +76,18 @@ class Cloud:
 
 @pytest.fixture
 def cloud(settings):
-    """A bucket and a queue, stood in for by moto inside this process (D-0007)."""
+    """A bucket, a queue and the activity table, stood in for by moto inside this process
+    (D-0007)."""
     from moto import mock_aws
 
+    from activity import store
     from assist import queue
     from config import aws
 
     settings.SCANS_BUCKET = "test-scans"
     settings.EXTRACTION_QUEUE = "test-extraction"
     settings.EXTRACTION_SERVICE_TOKEN = Cloud.TOKEN
+    settings.ACTIVITY_TABLE = "test-activity"
     with mock_aws():
         aws.client.cache_clear()
         queue._url.cache_clear()
@@ -88,7 +97,15 @@ def cloud(settings):
             CreateBucketConfiguration={"LocationConstraint": settings.AWS_REGION},
         )
         queue_url = sqs.create_queue(QueueName=settings.EXTRACTION_QUEUE)["QueueUrl"]
-        yield Cloud(s3, sqs, settings.SCANS_BUCKET, queue_url)
+        store.create_table(settings.ACTIVITY_TABLE)
+        yield Cloud(
+            s3,
+            sqs,
+            aws.client("dynamodb"),
+            settings.SCANS_BUCKET,
+            queue_url,
+            settings.ACTIVITY_TABLE,
+        )
     aws.client.cache_clear()
     queue._url.cache_clear()
 

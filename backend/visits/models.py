@@ -67,6 +67,11 @@ class Visit(ClinicScoped):
     # When the doctor last finished the visit. It stays set when the visit is
     # reopened, so a visit that was ever finished can't be discarded.
     completed_at = models.DateTimeField(null=True, blank=True)
+    # Who wrote in which section since the visit was started or last reopened:
+    # {"medicines": [user IDs]}. Finishing writes it to the activity log as one
+    # entry and starts it again, so the log has who changed what without an
+    # entry for every save (D-0018).
+    written_by = models.JSONField(default=dict, blank=True)
 
     class Meta:
         indexes = [models.Index(fields=["patient", "-started_at"])]

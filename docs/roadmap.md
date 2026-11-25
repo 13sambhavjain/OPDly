@@ -24,7 +24,7 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 6. Prescription output | A4 PDF of the patient's copy or the full record, with earlier visits and a receipt; what the patient's copy shows; the doctor's details and registration number (§8, [D-0015](decisions/0015-prescription-output.md), proposed) | done |
 | 7. Live updates | Server-sent events through Redis, with a slow check kept for what no event announces (§1), asking for a section someone else is editing (§3), and "go to the nurse" on the status page (§6, [D-0016](decisions/0016-live-updates.md), proposed) | done |
 | 8. Scan import and fill from text | Scans on the patient's record in S3, read automatically into suggestions a doctor confirms, a scan as a test's result, "fill from text" in a visit, and the extraction service taking jobs from SQS with a first provider that reads by pattern and Tesseract (§5, §9, §10, [D-0017](decisions/0017-scans-and-extraction.md), proposed) | done |
-| 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
+| 9. Activity log | Who did what, kept in DynamoDB where it can't be changed: a visit's history at meaningful points (finish, reopen, amend), the patient's whole record, and the clinic's log by day for the doctor, with each entry's device; no clinical content, so a deleted entry is gone (§11, [D-0018](decisions/0018-activity-log.md), proposed) | done |
 | 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001), including medicines, dose rules and sample patients (D-0012), the test and procedure lists and prices (D-0013, D-0014). Permissions and billing are already on the Settings screen (D-0010, D-0014) | — |
 
 **Before the clinic trial: review D-0012** (dose rules, proposed; the user postponed the review on 2026-11-07). The open point: when no rule fits, the usual dose applies, so a gap between rules (weight 10–20 kg and 20–40 kg, nothing for a 7 kg baby) falls through to the usual dose. Options: warnings collect while doses decide, and a medicine with dose rules gets no dose when none fits (recommended); back to "no rule fits, no dose"; or keep it.
@@ -37,10 +37,12 @@ The prototype is built one slice at a time. Each slice works end to end before t
 
 **Review D-0017** (scans, fill from text and the extraction service, proposed) when the user chooses. Points to raise: only a doctor confirms what was read (it could be a clinic permission); confirmed fields stay on the scan rather than feeding the patient's medicines or a test's result; "Add all" in fill from text but not for scans; which external provider to measure first, on made-up documents.
 
+**Review D-0018** (the activity log, proposed) when the user chooses. Points to raise: 3 years before entries are deleted (1 is the minimum); prints logged but not screens viewed; a renamed row showing its new name in older entries; the clinic's log doctor-only; calling and skipping tokens and admin-panel edits not logged; the device code telling devices apart but not people.
+
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - *Settled in slice 5 (D-0014):* how long a visit lasts (one visit per stay that day, reopened the same day) and passing a patient or a section to someone (the Tasks screen). Late changes on an earlier day's visit, other than test results, still have no addendum.
 - *Settled in slice 7 (D-0016):* one device editing a section at a time, asking for a section, live hand-offs, and "go to the nurse" on the status page. A section passed to someone (D-0014) could also hand over editing it; that isn't built.
-- **A visit's history (slice 9).** Record who changed what at meaningful points (finish, reopen, amend) rather than on every autosave. A deletion is logged without the deleted content, so the entry is really gone (D-0011).
+- *Settled in slice 9 (D-0018):* a visit's history. Who wrote in which section is gathered into the finish (and a later finish after reopening), not logged at every autosave, and a deletion is logged without the deleted content (D-0011).
 
 ## Pre-release checklist
 
@@ -50,13 +52,13 @@ These must be done before real patient data is stored.
 The main duties apply from about May 2027. A proposal to start them earlier had not been confirmed as of Oct 2026. ([Rules, PIB](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf))
 - [ ] A consent notice on the patient form, in Hindi and English
 - [ ] Encryption in transit and at rest; access control by role
-- [ ] An activity log kept for at least one year
+- [ ] An activity log kept for at least one year. Built in slice 9 ([D-0018](decisions/0018-activity-log.md)): entries kept 3 years; done once the production table exists (below)
 - [ ] A breach-response process: report within 72 hours
 - [ ] A way to handle requests to see, correct or erase a patient's data
 - [ ] A published contact point for data questions
 - [ ] A written agreement between the clinic (data fiduciary) and whoever hosts OPDly (data processor)
 - [ ] If an external extraction service gets real data: patient notice and the provider's data terms ([D-0004](decisions/0004-automatic-assistance-scope.md))
-- [ ] Per-person accountability on shared devices ([D-0003](decisions/0003-login-v1.md))
+- [ ] Per-person accountability on shared devices ([D-0003](decisions/0003-login-v1.md)). The activity log names the device each action came from, not the person using a shared one (D-0018)
 
 **Prescriptions**
 - [ ] The doctor's registration number on prescriptions and receipts (IMC Regulations 2002, 1.4.1). Printed once the doctor fills it in on the Settings screen (D-0015)
@@ -70,6 +72,7 @@ The main duties apply from about May 2027. A proposal to start them earlier had 
 - [ ] Hosting that holds connections open for live updates, without buffering, with an idle timeout over 20 seconds, and over HTTP/2 ([D-0016](decisions/0016-live-updates.md))
 - [ ] The scans bucket: private, encrypted at rest, CORS letting the web app's address PUT and GET, and a rule deleting uploads that were never confirmed ([D-0017](decisions/0017-scans-and-extraction.md))
 - [ ] The extraction queue, somewhere to run the extraction service (with Tesseract), and its shared token kept as a secret
+- [ ] The activity log's DynamoDB table: time to live on `keep_until`, point-in-time recovery and deletion protection on, and the backend's role allowed only to add items and query them ([D-0018](decisions/0018-activity-log.md))
 
 ## Later
 

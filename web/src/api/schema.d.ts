@@ -13,7 +13,8 @@ export interface paths {
         };
         /**
          * Me
-         * @description The logged-in user, or null. Also sets the CSRF cookie the web app sends back.
+         * @description The logged-in user, or null. Also sets the CSRF cookie the web app sends back,
+         *     and the device's ID for the activity log if a login from before it has none.
          */
         get: operations["accounts_api_me"];
         put?: never;
@@ -1310,6 +1311,66 @@ export interface paths {
         };
         /** Get Job */
         get: operations["assist_api_get_job"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activity/visits/{visit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visit History
+         * @description What was done in a visit, and by whom: anyone on staff, like the visit itself.
+         */
+        get: operations["activity_api_visit_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activity/patients/{patient_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Patient History
+         * @description Everything done to one patient's record, in every visit, newest first.
+         */
+        get: operations["activity_api_patient_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clinic Log
+         * @description The clinic's log for one day (today by default), maybe one person's only. Doctors only.
+         */
+        get: operations["activity_api_clinic_log"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3289,6 +3350,49 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ActivityEntryOut */
+        ActivityEntryOut: {
+            /** Id */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Action */
+            action: string;
+            /** By Name */
+            by_name: string;
+            /** By Role */
+            by_role: string;
+            /** Device */
+            device: string;
+            /** Text */
+            text: string;
+            /** Lines */
+            lines: string[];
+            /** Visit Id */
+            visit_id: number | null;
+            patient: components["schemas"]["ActivityPatientOut"] | null;
+            /** Pending */
+            pending: boolean;
+        };
+        /** ActivityOut */
+        ActivityOut: {
+            /** Entries */
+            entries: components["schemas"]["ActivityEntryOut"][];
+            /** Complete */
+            complete: boolean;
+        };
+        /** ActivityPatientOut */
+        ActivityPatientOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Clinic Patient Id */
+            clinic_patient_id: string;
+        };
         /** HintsOut */
         HintsOut: {
             /** Symptoms */
@@ -5213,6 +5317,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+        };
+    };
+    activity_api_visit_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"];
+                };
+            };
+        };
+    };
+    activity_api_patient_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"];
+                };
+            };
+        };
+    };
+    activity_api_clinic_log: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                user_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"];
                 };
             };
         };

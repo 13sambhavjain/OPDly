@@ -11,6 +11,7 @@ from ninja.throttling import AnonRateThrottle
 
 from accounts.permissions import allowed_out
 from accounts.security import nurse_auth
+from activity.log import record
 from clinics.models import Clinic
 from handoffs.services import with_the_nurses
 from patients.models import Patient
@@ -218,6 +219,7 @@ def set_joining(request: HttpRequest, data: JoiningIn, queue_id: int | None = No
     """Open or close the QR form by hand for today, or go back to following the hours."""
     queue = services.get_queue(request.auth.clinic, queue_id)
     services.set_joining(request.auth, queue, data.mode)
+    record(request, "joining", mode=data.mode)
     return queue_today(request, queue_id)
 
 
@@ -251,6 +253,8 @@ def add_walk_in(request: HttpRequest, data: WalkInIn, queue_id: int | None = Non
         patient = get_object_or_404(Patient, pk=data.patient_id, clinic=user.clinic)
     intake = data.intake.to_intake() if data.intake else {}
     token = services.add_walk_in(queue, user, intake=intake, patient=patient)
+    # Not the details typed for a new patient: they belong to the record, once matched.
+    record(request, "walk_in", patient=patient, token=token.number)
     return Status(201, token_out(token, user.clinic.local_now().date()))
 
 
@@ -267,6 +271,7 @@ def link(request: HttpRequest, token_id: int, data: LinkIn):
     user = request.auth
     patient = get_object_or_404(Patient, pk=data.patient_id, clinic=user.clinic)
     token = services.link_patient(user, token_id, patient)
+    record(request, "matched", patient=patient, token=token.number)
     return token_out(token, user.clinic.local_now().date())
 
 
@@ -274,6 +279,7 @@ def link(request: HttpRequest, token_id: int, data: LinkIn):
 def new_patient(request: HttpRequest, token_id: int):
     user = request.auth
     token = services.create_patient_from_intake(user, token_id)
+    record(request, "matched", patient=token.patient_id, token=token.number, new=True)
     return token_out(token, user.clinic.local_now().date())
 
 

@@ -77,6 +77,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A doctor switches reading scans and fill from text on or off on the Settings screen.
   - moto stands in for S3 and SQS locally, started by `scripts/services.sh`; Tesseract joins `./env`.
 - A button on the login page shows or hides the password as it is typed.
+- Prototype slice 9: the activity log (D-0018, proposed).
+  - Who did what is recorded: visits started, finished, reopened and discarded; test results; tasks; bill changes; hand-offs; prints; changes to the patient's record and scans; walk-ins and matches; logins, including wrong passwords; settings, dose rules and prescription sets.
+  - Saving as people type isn't recorded save by save: finishing a visit records who wrote in which section, and finishing it again after reopening records what was amended.
+  - Entries hold no clinical content. A row or condition is named as the record has it now, and a deleted one only as deleted.
+  - Each entry names the device it came from, by a code that stays the same across logins.
+  - The log is a DynamoDB table the backend only adds to and reads, keeping entries 3 years. Entries are saved in PostgreSQL with their change and sent once it commits, so none is lost while DynamoDB is away.
+  - "History" on the visit screen shows the visit's entries or the patient's whole record. A doctor's Activity screen shows the clinic's log a day at a time, for everyone or one person.
+  - moto stands in for DynamoDB locally too; `manage.py cloud_setup` moved to the clinics app and makes the table.
 
 ### Changed
 - The backend runs on Uvicorn, for its live updates. `runserver` still works, without them.

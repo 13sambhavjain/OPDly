@@ -9,6 +9,7 @@ from ninja import Router, Status
 from ninja.errors import HttpError
 
 from accounts.security import nurse_auth
+from activity.log import record
 from billing.services import bill_out
 from live import events
 from patients.services import age_display
@@ -99,6 +100,15 @@ def pass_on(request: HttpRequest, data: HandoffIn):
         message=" ".join(data.message.split()),
         created_by=user,
     )
+    # Not the message: it can say anything about the patient.
+    record(
+        request,
+        "passed_on",
+        visit=visit,
+        handoff=handoff.pk,
+        section=handoff.section,
+        to=to_user.display_name if to_user else None,
+    )
     _changed(handoff)
     return Status(201, _out(handoff))
 
@@ -107,8 +117,20 @@ def pass_on(request: HttpRequest, data: HandoffIn):
 def mark_done(request: HttpRequest, handoff_id: int, data: DoneIn):
     """Anyone on staff marks a hand-off done, or open again."""
     handoff = get_object_or_404(
-        Handoff.objects.select_related("visit"), pk=handoff_id, clinic=request.auth.clinic
+        Handoff.objects.select_related("visit", "to_user"),
+        pk=handoff_id,
+        clinic=request.auth.clinic,
     )
+    if bool(handoff.done_at) != data.done:
+        record(
+            request,
+            "handoff_done",
+            visit=handoff.visit,
+            handoff=handoff.pk,
+            section=handoff.section,
+            to=handoff.to_user.display_name if handoff.to_user else None,
+            done=data.done,
+        )
     if data.done and handoff.done_at is None:
         handoff.done_at, handoff.done_by = timezone.now(), request.auth
     elif not data.done:

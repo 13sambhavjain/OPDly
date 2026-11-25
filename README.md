@@ -8,7 +8,7 @@ Clinic management for small clinics:
 
 OPDly runs in the browser and can be installed as an app.
 
-**Status:** the prototype is being built in slices, with made-up data. The first eight slices work end to end:
+**Status:** the prototype is being built in slices, with made-up data. The first nine slices work end to end:
 - staff login, patients joining the queue by QR code in Hindi or English, walk-ins, checking returning patients against earlier records, and the doctor's queue
 - the visit screen: the patient's special conditions (such as pregnancy weeks and due date), family history, past visits showing the history as it stood on their date, the clinic's own fields with their units (temperature in °C or °F), and the six sections of a visit, saved as the doctor types
 - correcting a patient's details, and a Settings screen where the doctor chooses who may do what
@@ -18,6 +18,7 @@ OPDly runs in the browser and can be installed as an app.
 - A4 prescriptions and receipts as PDFs: the patient's copy leaves out what the clinic keeps to itself, and carries the doctor's registration number and the patient ID as a QR code
 - live updates: every screen changes within a moment of a change elsewhere; one device edits a section of a visit at a time, and others can ask for it; and the patient's phone says when to go to the nurse
 - scans of old prescriptions and reports on the patient's record, read automatically into suggestions a doctor checks, and "fill from text", which turns dictated notes into suggested symptoms, medicines and tests; both come from a separate extraction service
+- an activity log of who did what, which the app can't change: a visit's history, finished and amended visits saying who wrote where, and the doctor's view of the clinic's day, with each action's device
 
 See the [roadmap](docs/roadmap.md) for the slices still to come, and [development](docs/development.md) to run it.
 

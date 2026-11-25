@@ -30,7 +30,7 @@
             }
           }
         },
-        "description": "The logged-in user, or null. Also sets the CSRF cookie the web app sends back.",
+        "description": "The logged-in user, or null. Also sets the CSRF cookie the web app sends back,\nand the device's ID for the activity log if a login from before it has none.",
         "tags": [
           "auth"
         ]
@@ -3349,6 +3349,144 @@
         },
         "tags": [
           "assist"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/activity/visits/{visit_id}": {
+      "get": {
+        "operationId": "activity_api_visit_history",
+        "summary": "Visit History",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "schema": {
+              "title": "Visit Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What was done in a visit, and by whom: anyone on staff, like the visit itself.",
+        "tags": [
+          "activity"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/activity/patients/{patient_id}": {
+      "get": {
+        "operationId": "activity_api_patient_history",
+        "summary": "Patient History",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Everything done to one patient's record, in every visit, newest first.",
+        "tags": [
+          "activity"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/activity": {
+      "get": {
+        "operationId": "activity_api_clinic_log",
+        "summary": "Clinic Log",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's log for one day (today by default), maybe one person's only. Doctors only.",
+        "tags": [
+          "activity"
         ],
         "security": [
           {
@@ -8237,6 +8375,130 @@
           "text"
         ],
         "title": "FillIn",
+        "type": "object"
+      },
+      "ActivityEntryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "by_name": {
+            "title": "By Name",
+            "type": "string"
+          },
+          "by_role": {
+            "title": "By Role",
+            "type": "string"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "patient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityPatientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action",
+          "by_name",
+          "by_role",
+          "device",
+          "text",
+          "lines",
+          "visit_id",
+          "patient",
+          "pending"
+        ],
+        "title": "ActivityEntryOut",
+        "type": "object"
+      },
+      "ActivityOut": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entries",
+          "complete"
+        ],
+        "title": "ActivityOut",
+        "type": "object"
+      },
+      "ActivityPatientOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "clinic_patient_id": {
+            "title": "Clinic Patient Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "clinic_patient_id"
+        ],
+        "title": "ActivityPatientOut",
         "type": "object"
       },
       "HintsOut": {

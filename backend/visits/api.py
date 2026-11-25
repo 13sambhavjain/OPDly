@@ -1,3 +1,4 @@
+from typing import get_args
 from uuid import UUID
 
 from django.db.models import Prefetch
@@ -10,6 +11,7 @@ from ninja.errors import HttpError
 from accounts.models import Role, User
 from accounts.permissions import allowed_out, can
 from accounts.security import doctor_auth, nurse_auth
+from activity.log import record
 from billing.services import bill_out, fix_prices
 from handoffs import services as handoff_services
 from handoffs.schemas import TaskOut
@@ -102,6 +104,18 @@ def _can_reopen(visit: Visit, user: User) -> bool:
     return clinic.local_date(visit.started_at) == clinic.local_now().date()
 
 
+def _written(visit: Visit) -> dict[str, list[str]]:
+    """Who wrote in which section since the visit was started or reopened, by name,
+    in the order of the visit screen's sections."""
+    ids = {pk for people in visit.written_by.values() for pk in people}
+    names = {u.pk: u.display_name for u in User.objects.filter(pk__in=ids)}
+    return {
+        section: [names.get(pk, "someone") for pk in visit.written_by[section]]
+        for section in get_args(editing.Section)
+        if visit.written_by.get(section)
+    }
+
+
 def _status_changed(visit: Visit) -> None:
     """Finished or reopened: the queue, the Tasks screen and the visit all show it."""
     events.queue_changed(visit.clinic_id)
@@ -141,6 +155,7 @@ def start_visit(request: HttpRequest, data: StartVisitIn):
         doctor=user if user.has_role(Role.DOCTOR) else None,
         started_by=user,
     )
+    record(request, "visit_started", visit=visit, token=token.number)
     events.queue_changed(user.clinic_id)
     return Status(201, visit_out(visit, user))
 
@@ -163,7 +178,7 @@ def save_visit(request: HttpRequest, visit_id: int, data: VisitIn):
     if visit.doctor is None and user.has_role(Role.DOCTOR):
         visit.doctor = user
     try:
-        services.save_content(visit, data, request.auth.clinic.get_settings())
+        services.save_content(visit, data, request.auth.clinic.get_settings(), user)
     except services.StaleVersion:
         raise HttpError(
             409, "This visit was changed on another device. Reload to see the latest."
@@ -228,6 +243,14 @@ def discard_visit(request: HttpRequest, visit_id: int):
         raise HttpError(409, "A finished visit can't be discarded.")
     token = visit.token
     clinic_id, gone = visit.clinic_id, visit.pk
+    # Before the visit goes, so the entry can name it. Nothing written in it is kept.
+    record(
+        request,
+        "visit_discarded",
+        visit=visit,
+        token=token.number if token else None,
+        written=_written(visit),
+    )
     visit.delete()
     if token:
         token.status = Token.Status.MISSED
@@ -249,6 +272,7 @@ def set_test_result(request: HttpRequest, visit_id: int, uid: UUID, data: TestRe
     if order is None:
         raise HttpError(404, "This test isn't saved in the visit yet.")
     text = data.text.strip()
+    had = TestResult.objects.filter(order=order).values_list("text", flat=True).first()
     if text:
         TestResult.objects.update_or_create(
             order=order,
@@ -256,6 +280,9 @@ def set_test_result(request: HttpRequest, visit_id: int, uid: UUID, data: TestRe
         )
     else:
         TestResult.objects.filter(order=order).delete()
+    if (had or "") != text:
+        outcome = "typed" if had is None else "changed" if text else "cleared"
+        record(request, "result_set", visit=visit, uid=str(uid), outcome=outcome)
     events.visit_changed(visit.clinic_id, visit.pk)
     return visit_out(visit, user)
 
@@ -282,13 +309,24 @@ def finish_visit(request: HttpRequest, visit_id: int, data: FinishIn):
             to_user = handoff_services.recipient(user.clinic_id, data.to_user_id)
         except handoff_services.HandoffError as exc:
             raise HttpError(exc.status, exc.message) from exc
+    again = visit.completed_at is not None
+    written = _written(visit)
+    visit.written_by = {}
     visit.status = Visit.Status.COMPLETED
     visit.completed_at = timezone.now()
     visit.handoff = data.handoff
     visit.patient_copy = data.patient_copy or Visit.Copy.NOT_CHOSEN
     visit.doctor = visit.doctor or user
     visit.save(
-        update_fields=["status", "completed_at", "handoff", "patient_copy", "doctor", "updated_at"]
+        update_fields=[
+            "status",
+            "completed_at",
+            "handoff",
+            "patient_copy",
+            "doctor",
+            "written_by",
+            "updated_at",
+        ]
     )
     if visit.token:
         visit.token.status = Token.Status.DONE
@@ -296,6 +334,16 @@ def finish_visit(request: HttpRequest, visit_id: int, data: FinishIn):
     fix_prices(visit, settings)
     if data.handoff == "nurses":
         handoff_services.hand_off_at_finish(visit, user, to_user, data.message)
+    record(
+        request,
+        "visit_finished",
+        visit=visit,
+        handoff=data.handoff,
+        to=to_user.display_name if to_user else None,
+        copy=visit.patient_copy,
+        again=again,
+        written=written,
+    )
     _status_changed(visit)
     editing.clear_after_commit(visit.pk)
     return visit_out(visit, user)
@@ -316,7 +364,9 @@ def reopen_visit(request: HttpRequest, visit_id: int):
     visit.status = Visit.Status.IN_PROGRESS
     visit.handoff = Visit.Handoff.NONE
     visit.patient_copy = Visit.Copy.NOT_CHOSEN
-    visit.save(update_fields=["status", "handoff", "patient_copy", "updated_at"])
+    visit.written_by = {}
+    visit.save(update_fields=["status", "handoff", "patient_copy", "written_by", "updated_at"])
+    record(request, "visit_reopened", visit=visit)
     if visit.token and visit.token.status == Token.Status.DONE:
         visit.token.status = Token.Status.IN_VISIT
         visit.token.save(update_fields=["status", "updated_at"])
@@ -342,8 +392,10 @@ def mark_task(request: HttpRequest, visit_id: int, uid: UUID, data: TaskIn):
     if data.done and order.done_at is None:
         order.done_at, order.done_by = timezone.now(), request.auth
         order.changed_after_done = False
-    elif not data.done:
+        record(request, "task_done", visit=visit, uid=str(uid))
+    elif not data.done and order.done_at is not None:
         order.done_at, order.done_by = None, None
+        record(request, "task_undone", visit=visit, uid=str(uid))
     order.save(update_fields=["done_at", "done_by", "changed_after_done", "updated_at"])
     events.visit_changed(visit.clinic_id, visit.pk)
     events.handoffs_changed(visit.clinic_id)

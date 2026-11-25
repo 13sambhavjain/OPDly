@@ -2,6 +2,7 @@ from django.http import HttpRequest
 from ninja import NinjaAPI
 
 from accounts.api import router as auth_router
+from activity.api import router as activity_router
 from assist.api import router as assist_router
 from assist.api import service_router
 from billing.api import router as billing_router
@@ -37,6 +38,7 @@ api.add_router("/printing", printing_router)
 api.add_router("/editing", editing_router)
 api.add_router("/scans", scans_router)
 api.add_router("/assist", assist_router)
+api.add_router("/activity", activity_router)
 # The extraction service's own endpoints (D-0017). No staff login reaches them.
 api.add_router("/assist/service", service_router)
 

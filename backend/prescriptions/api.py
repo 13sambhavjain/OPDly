@@ -5,6 +5,7 @@ from ninja import Router, Status
 from ninja.errors import HttpError
 
 from accounts.security import doctor_auth, nurse_auth
+from activity.log import record
 from visits.services import check_list_ids
 
 from .models import PrescriptionSet
@@ -46,6 +47,7 @@ def create_set(request: HttpRequest, data: SetIn):
     found = PrescriptionSet(clinic=request.auth.clinic, created_by=request.auth)
     _fill(found, data)
     found.save()
+    record(request, "set_saved", set=found.pk, name=found.name, new=True)
     return Status(201, set_out(found))
 
 
@@ -61,11 +63,15 @@ def update_set(request: HttpRequest, set_id: int, data: SetIn):
     _check(request, data, editing=found)
     _fill(found, data)
     found.save()
+    record(request, "set_saved", set=found.pk, name=found.name)
     return set_out(found)
 
 
 @router.delete("/{set_id}", response={204: None}, auth=doctor_auth)
 def delete_set(request: HttpRequest, set_id: int):
     """Visits that used the set keep their rows: applying a set copies them."""
-    _set(request, set_id).delete()
+    found = _set(request, set_id)
+    # A set is the doctor's own list, not a patient's, so its name stays in the log.
+    record(request, "set_deleted", set=found.pk, name=found.name)
+    found.delete()
     return Status(204, None)

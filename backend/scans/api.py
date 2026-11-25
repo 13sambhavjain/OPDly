@@ -14,6 +14,7 @@ from ninja.errors import HttpError
 from accounts.models import Role, User
 from accounts.permissions import can
 from accounts.security import doctor_auth, nurse_auth
+from activity.log import record
 from assist import services as assist
 from assist.models import Job
 from assist.suggestions import Section, clean_values, in_order
@@ -286,6 +287,8 @@ def scan_uploaded(request: HttpRequest, scan_id: int):
             raise HttpError(409, "The file that arrived isn't the one that was announced.")
         scan.status = Scan.Status.STORED
         scan.save(update_fields=["status"])
+        # Now it is on the record. A pending upload never was, so it isn't logged.
+        record(request, "scan_added", visit=scan.visit_id, patient=scan.patient_id, scan=scan.pk)
         if request.auth.clinic.get_settings().assist.read_scans:
             assist.read_scan(scan, request.auth)
         events.scans_changed(scan.clinic_id, scan.patient_id)
@@ -305,11 +308,14 @@ def update_scan(request: HttpRequest, scan_id: int, data: ScanDetailsIn):
     _require_add(request)
     _check_date(request.auth.clinic, data.document_date)
     scan = _scan(request, scan_id)
+    before = (scan.kind, scan.title, scan.note, scan.document_date)
     scan.kind = data.kind
     scan.title = data.title
     scan.note = data.note.strip()
     scan.document_date = data.document_date
     scan.save(update_fields=["kind", "title", "note", "document_date"])
+    if before != (scan.kind, scan.title, scan.note, scan.document_date):
+        record(request, "scan_changed", visit=scan.visit_id, patient=scan.patient_id, scan=scan.pk)
     events.scans_changed(scan.clinic_id, scan.patient_id)
     return _fresh(request, scan_id)
 
@@ -329,6 +335,8 @@ def delete_scan(request: HttpRequest, scan_id: int):
     except storage.StorageError as exc:
         raise HttpError(503, "The scan can't be deleted right now. Try again.") from exc
     clinic_id, patient_id = scan.clinic_id, scan.patient_id
+    # That a scan was deleted, not what it was (D-0011).
+    record(request, "scan_deleted", visit=scan.visit_id, patient=patient_id, scan=scan.pk)
     scan.delete()
     events.scans_changed(clinic_id, patient_id)
     return Status(204, None)
@@ -343,6 +351,7 @@ def read_scan(request: HttpRequest, scan_id: int):
     scan = _scan(request, scan_id)
     if assist.read_scan(scan, request.auth) is None:
         raise HttpError(503, "Reading scans isn't set up on this server.")
+    record(request, "scan_read", visit=scan.visit_id, patient=scan.patient_id, scan=scan.pk)
     events.scans_changed(scan.clinic_id, scan.patient_id)
     return _fresh(request, scan_id)
 
@@ -374,7 +383,18 @@ def confirm_field(request: HttpRequest, scan_id: int, field_id: int, data: Field
     if field.section == "date":
         document_date = date.fromisoformat(values["date"])
         _check_date(request.auth.clinic, document_date)
-    field.edited = field.edited or values != field.values
+    changed = values != field.values
+    field.edited = field.edited or changed
+    record(
+        request,
+        "scan_field",
+        visit=field.scan.visit_id,
+        patient=field.scan.patient_id,
+        scan=field.scan_id,
+        field=field.pk,
+        section=field.section,
+        outcome="corrected" if changed else "confirmed",
+    )
     field.values = values
     field.verified_by = request.auth
     field.verified_at = timezone.now()
@@ -395,6 +415,16 @@ def reject_field(request: HttpRequest, scan_id: int, field_id: int):
     """
     field = _field(request, scan_id, field_id)
     scan = field.scan
+    record(
+        request,
+        "scan_field",
+        visit=scan.visit_id,
+        patient=scan.patient_id,
+        scan=scan.pk,
+        field=field.pk,
+        section=field.section,
+        outcome="rejected",
+    )
     field.delete()
     events.scans_changed(scan.clinic_id, scan.patient_id)
     return _fresh(request, scan_id)

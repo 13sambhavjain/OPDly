@@ -4,6 +4,7 @@ from ninja import Router
 from ninja.errors import HttpError
 
 from accounts.security import nurse_auth
+from activity.log import record
 from visits.models import Visit
 
 from . import pdf, services
@@ -48,6 +49,18 @@ def print_visit(
     except services.PrintError as exc:
         raise HttpError(exc.status, exc.message) from exc
     html = pdf.render_html(doc)
+    # A print is patient data leaving the app, so it is logged; reading a screen isn't.
+    if output == "pdf":
+        record(
+            request,
+            "printed",
+            visit=visit,
+            kind=kind,
+            earlier=earlier,
+            prescription=prescription,
+            receipt=receipt,
+            download=download,
+        )
     if output == "html":
         response = HttpResponse(html, content_type="text/html; charset=utf-8")
     else:

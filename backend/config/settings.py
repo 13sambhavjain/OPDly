@@ -7,6 +7,7 @@ the repo's .env file in local development (see .env.example).
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
@@ -43,6 +44,7 @@ INSTALLED_APPS = [
     "live",
     "scans",
     "assist",
+    "activity",
 ]
 
 MIDDLEWARE = [
@@ -95,8 +97,9 @@ LIVE_KEEPALIVE_SECONDS = 20
 # Streams per server process. Past this, screens check for changes on a timer instead.
 LIVE_MAX_STREAMS = env.int("LIVE_MAX_STREAMS", default=500)
 
-# S3 and SQS (D-0017). Locally, moto stands in for them (scripts/services.sh), and
-# this is its address. Empty in production: the clients then find AWS by themselves.
+# S3 and SQS (D-0017), and DynamoDB (D-0018). Locally, moto stands in for them
+# (scripts/services.sh), and this is its address. Empty in production: the clients
+# then find AWS by themselves.
 AWS_ENDPOINT_URL = env("OPDLY_AWS_ENDPOINT_URL", default="")
 AWS_REGION = env("OPDLY_AWS_REGION", default="ap-south-1")
 # Where scans are kept. Empty: scans are switched off, and everything else works.
@@ -114,6 +117,15 @@ EXTRACTION_QUEUE = env("EXTRACTION_QUEUE", default="")
 # What the extraction service sends with every request, so nobody else can ask
 # for a job or answer one. Empty: its endpoints refuse everyone.
 EXTRACTION_SERVICE_TOKEN = env("EXTRACTION_SERVICE_TOKEN", default="")
+
+# The activity log (D-0018): a DynamoDB table, written to as each change commits.
+# Empty: entries stay in PostgreSQL, where screens still read them.
+ACTIVITY_TABLE = env("ACTIVITY_TABLE", default="")
+# How long the table keeps an entry before DynamoDB deletes it by itself. The
+# pre-release checklist asks for at least a year.
+ACTIVITY_KEEP_DAYS = env.int("ACTIVITY_KEEP_DAYS", default=3 * 365)
+if ACTIVITY_KEEP_DAYS < 365:
+    raise ImproperlyConfigured("ACTIVITY_KEEP_DAYS must be at least 365: a year of the log.")
 
 AUTH_USER_MODEL = "accounts.User"
 

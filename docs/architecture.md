@@ -41,7 +41,7 @@ flowchart LR
 - **S3:** scans, uploaded and viewed by the browser through links the backend signs for a few minutes. The bucket itself is private.
 - **SQS:** jobs for the extraction service. A message is a job's ID only, so no patient data waits in the queue.
 - **Redis:** events for live updates, who is editing which section of a visit, rate limits on the public QR form, caching. Nothing in it is the only copy of anything, and the app keeps working without it, more slowly.
-- **DynamoDB:** the append-only activity log. The backend can add entries but cannot change or delete them.
+- **DynamoDB:** the append-only activity log. The backend can add entries but cannot change or delete them, and DynamoDB deletes each after 3 years. An entry is saved in PostgreSQL with the change it describes and sent to DynamoDB once that commits, so none is lost while DynamoDB is away. Entries hold no clinical content ([D-0018](decisions/0018-activity-log.md)).
 
 ## Main flows
 1. **Joining the queue:** the patient scans the day's QR code and fills in the form. The backend checks the day's code, the opening hours and the rate limit, then creates a token in PostgreSQL and publishes a live update through Redis. Staff see possible earlier records and confirm the match ([D-0002](decisions/0002-patient-matching.md)).
@@ -51,13 +51,14 @@ flowchart LR
    - Orders are added, with doses filled in by the clinic's rules, worked out on the backend ([D-0012](decisions/0012-medicines-and-dose-rules.md)).
    - The cost is calculated from the clinic's prices, and the doctor can change and lock it ([D-0014](decisions/0014-billing-and-handoff.md)).
    - The visit is handed off to the nurse task list or straight to the patient. A doctor can reopen it the same day.
-   - Each step is recorded in the activity log.
+   - The meaningful steps are recorded in the activity log: starting, finishing with who wrote in which section, reopening, results, tasks and the bill, not each save ([D-0018](decisions/0018-activity-log.md)).
 3. **Scan import:**
    - The scan uploads to S3 through a signed link, and the backend checks it arrived before putting it on the patient's record.
    - The backend queues a job, and the extraction service returns suggested fields.
    - A doctor confirms, corrects or rejects each field. The scan stays attached and marked external ([D-0017](decisions/0017-scans-and-extraction.md)).
 4. **Fill from text:** the doctor's dictated or typed text goes to the extraction service the same way. Its suggestions come back to the visit screen, which adds the ones the doctor chooses.
 5. **Prescription output:** the backend renders an A4 PDF to print or download, leaving out of the patient's copy what the clinic chooses ([D-0015](decisions/0015-prescription-output.md)). It isn't stored.
+6. **Activity log:** an endpoint that changes something adds an entry to an outbox table in the same transaction. After the commit, the backend sends waiting entries to DynamoDB with a write that never overwrites. The visit screen and the doctor's Activity screen read DynamoDB and the outbox together ([D-0018](decisions/0018-activity-log.md)).
 
 ## Environments
 - **Local:** native processes from the contained `./env` folder: PostgreSQL, Redis, the backend and the extraction service, with moto standing in for S3, SQS and DynamoDB ([D-0007](decisions/0007-local-dev-environment.md), [development](development.md)).

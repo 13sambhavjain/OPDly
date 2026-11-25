@@ -5,6 +5,7 @@ from ninja.errors import HttpError
 
 from accounts.permissions import Action, can
 from accounts.security import nurse_auth
+from activity.log import record
 from clinics.fields import FieldError, merge_values, missing_required
 from live import events
 
@@ -60,9 +61,15 @@ def update_details(request: HttpRequest, patient_id: int, data: PatientDetailsIn
     _require(request, "edit_patient")
     clinic = request.auth.clinic
     patient = _patient(request, patient_id)
+    changed = []
     for field, value in data.model_dump().items():
+        if getattr(patient, field) != value:
+            changed.append(field)
         setattr(patient, field, value)
     patient.save()
+    if changed:
+        # Which details, not what they were or became (D-0018).
+        record(request, "details_corrected", patient=patient, fields=changed)
     events.patient_changed(clinic.pk)
     return patient_out(patient, clinic.local_now().date())
 
@@ -74,8 +81,13 @@ def update_extra(request: HttpRequest, patient_id: int, data: PatientExtraIn):
     clinic = request.auth.clinic
     patient = _patient(request, patient_id)
     fields = clinic.get_settings().extra_fields.patient
+    before = patient.extra
     patient.extra = merge_values(fields, patient.extra, data.extra)
     patient.save(update_fields=["extra", "updated_at"])
+    keys = before.keys() | patient.extra.keys()
+    changed = sorted(k for k in keys if before.get(k) != patient.extra.get(k))
+    if changed:
+        record(request, "patient_fields", patient=patient, fields=changed)
     events.patient_changed(clinic.pk)
     return patient_record_out(patient, clinic)
 
@@ -128,6 +140,7 @@ def add_condition(request: HttpRequest, patient_id: int, data: ConditionIn):
         note=data.note.strip(),
         recorded_by=request.auth,
     )
+    record(request, "condition_added", patient=patient, condition=entry.pk)
     events.patient_changed(clinic.pk)
     return Status(201, condition_out(entry, clinic, clinic.local_now().date()))
 
@@ -152,9 +165,13 @@ def update_condition(
     if definition:
         # Keep the stored name in step with the list, for when the item is removed from it.
         entry.label = definition.label
+    ended = None
+    if bool(entry.ended_on) != bool(data.ended_on):
+        ended = "ended" if data.ended_on else "ongoing"
     entry.note = data.note.strip()
     entry.ended_on = data.ended_on
     entry.save(update_fields=["label", "values", "note", "ended_on"])
+    record(request, "condition_changed", patient=entry.patient_id, condition=entry.pk, ended=ended)
     events.patient_changed(clinic.pk)
     return condition_out(entry, clinic, today)
 
@@ -166,7 +183,10 @@ def delete_condition(request: HttpRequest, patient_id: int, condition_id: int):
     A condition that is over is marked ended instead.
     """
     _require(request, "write_history")
-    _condition(request, patient_id, condition_id).delete()
+    entry = _condition(request, patient_id, condition_id)
+    # That an entry was deleted, never what it said: it is gone for good (D-0011).
+    record(request, "condition_deleted", patient=entry.patient_id, condition=entry.pk)
+    entry.delete()
     events.patient_changed(request.auth.clinic_id)
     return Status(204, None)
 
@@ -198,6 +218,7 @@ def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistor
         note=data.note.strip(),
         recorded_by=request.auth,
     )
+    record(request, "family_added", patient=patient, entry=entry.pk)
     events.patient_changed(clinic.pk)
     return Status(201, family_history_out(entry))
 
@@ -206,8 +227,10 @@ def add_family_history(request: HttpRequest, patient_id: int, data: FamilyHistor
 def delete_family_history(request: HttpRequest, patient_id: int, entry_id: int):
     """Delete an entry made by mistake, for good, from every visit too (D-0011)."""
     _require(request, "write_history")
-    get_object_or_404(
+    entry = get_object_or_404(
         FamilyHistory, pk=entry_id, patient_id=patient_id, clinic=request.auth.clinic
-    ).delete()
+    )
+    record(request, "family_deleted", patient=entry.patient_id, entry=entry.pk)
+    entry.delete()
     events.patient_changed(request.auth.clinic_id)
     return Status(204, None)
