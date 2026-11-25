@@ -32,6 +32,8 @@ export PGDATA="$OPDLY_ENV/data/postgres"
 export PGHOST=localhost
 export PGPORT=5432
 export REDIS_PORT=6379
+# moto, which stands in for S3 and SQS (D-0007).
+export MOTO_PORT=4566
 
 # WeasyPrint (prescription PDFs) loads Pango and its libraries by name. On
 # macOS, dyld looks for them in ./env after the usual places. On Linux the

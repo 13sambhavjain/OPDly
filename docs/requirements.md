@@ -20,6 +20,7 @@ This document is the source of truth for what version 1 does. The reasons behind
   - write in a visit (doctor)
   - change special conditions and family history (doctor)
   - correct a patient's details and patient fields (nurse)
+  - add scans to a patient's record (nurse)
 - Finishing a visit is always the doctor's. A doctor changes the permissions on the Settings screen.
 - Login in version 1 is described in [D-0003](decisions/0003-login-v1.md).
 
@@ -93,6 +94,7 @@ This document is the source of truth for what version 1 does. The reasons behind
 - Tests are added from the clinic's test list, and their prices feed into the bill. A test's instructions for the patient (such as fasting) go into its note.
 - In version 1, results are attached as scans or typed in by the doctor. A lab module comes later (see [roadmap](roadmap.md)).
   - A typed result belongs to its test and can be added at any time, also after the visit is finished, for example when the patient brings the report to a later visit.
+  - A scan of the report can be attached to its test in the same way (§9).
 
 ## 6. Hand-off
 
@@ -123,14 +125,16 @@ This document is the source of truth for what version 1 does. The reasons behind
 
 ## 9. Importing old records
 
-- Scans are saved with the patient's record and marked **external / scanned**.
-- Automatic reading of a scan produces **suggestions marked unverified** until the doctor confirms each field. See [D-0004](decisions/0004-automatic-assistance-scope.md).
-- Handwritten documents are not read automatically in version 1.
+- Scans are saved with the patient's record and marked **external / scanned**: a photo or a PDF of an old prescription or report, with its kind, whom it is from, the date on it and the clinic's own note.
+- Automatic reading of a scan produces **suggestions marked unverified** until a doctor confirms, corrects or rejects each field. What is read stays on the scan; nothing is copied into a visit. See [D-0004](decisions/0004-automatic-assistance-scope.md) and [D-0017](decisions/0017-scans-and-extraction.md).
+- Handwritten documents are not read automatically in version 1. They are still saved.
+- A scan added by mistake can be deleted for good. Once something on it is confirmed, only a doctor can delete it.
+- A clinic can switch automatic reading off. Scans are saved either way.
 
 ## 10. Voice and text entry
 
 - Voice typing from the device's keyboard works in every field.
-- A "fill from text" box takes dictated or typed text and turns it into suggested fields, such as symptoms and durations.
+- A "fill from text" box takes dictated or typed text and turns it into suggested fields, such as symptoms and durations, medicines and tests. Each is added to the visit only when chosen, and stays editable there. What isn't recognised is offered as a note. A clinic can switch it off. See [D-0017](decisions/0017-scans-and-extraction.md).
 
 ## Assumptions for version 1
 

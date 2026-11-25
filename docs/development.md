@@ -9,7 +9,7 @@ macOS or Linux (on Windows, use WSL), `git`, `curl` and a POSIX shell.
 ```sh
 sh scripts/bootstrap-env.sh
 ```
-This downloads micromamba and installs Node.js 24, PostgreSQL 17, Redis, uv, Pango (which draws the prescription PDFs) and Python 3.14.7 into `./env`. It then creates the local database (role and database `opdly`) and starts PostgreSQL and Redis. It is safe to re-run.
+This downloads micromamba and installs Node.js 24, PostgreSQL 17, Redis, uv, Pango (which draws the prescription PDFs), Tesseract (which reads the text in photographed scans) and Python 3.14.7 into `./env`. It then creates the local database (role and database `opdly`) and starts PostgreSQL and Redis. It is safe to re-run.
 
 Then copy the local settings, and install the Python and web dependencies:
 ```sh
@@ -19,6 +19,7 @@ uv sync
 (cd web && npm install)
 (cd backend && python manage.py migrate)
 ```
+`uv sync` also installs moto, which stands in for S3 and SQS, and the extraction service's packages. A `.env` made before the scans slice needs the S3 and SQS lines from `.env.example`; without them, scans and fill from text are switched off and everything else works.
 
 ## In every new terminal
 ```sh
@@ -26,22 +27,26 @@ source scripts/env.sh
 ```
 This puts the tools in `./env` first on your `PATH` and keeps all caches inside `./env`. On macOS it also points `DYLD_FALLBACK_LIBRARY_PATH` at `./env`, where WeasyPrint finds Pango. On Linux, WeasyPrint uses the system's Pango instead (for example `apt install libpango-1.0-0`); this hasn't been tried yet.
 
-## Databases
+## Local services
 ```sh
-sh scripts/services.sh start    # PostgreSQL on localhost:5432, Redis on localhost:6379
+sh scripts/services.sh start    # PostgreSQL on localhost:5432, Redis on localhost:6379, moto on localhost:4566
 sh scripts/services.sh status
 sh scripts/services.sh stop
 ```
 - **PostgreSQL:** data is kept in `env/data/postgres`.
 - **Redis:** nothing is saved to disk, because it only holds short-lived state.
+- **moto** stands in for S3 and SQS ([D-0007](decisions/0007-local-dev-environment.md)). `start` also makes the bucket for scans and the queue for the extraction service (`python manage.py cloud_setup`). moto keeps everything in memory: stopping it loses the scans uploaded to it, while their rows stay in PostgreSQL and show a broken file.
 
 ## Running the app
-Two processes, each in its own terminal (after `source scripts/env.sh`):
+Three processes, each in its own terminal (after `source scripts/env.sh`):
 ```sh
 cd backend && uvicorn config.asgi:application --reload --timeout-graceful-shutdown 2   # API and admin on localhost:8000
 cd web && npm run dev                                                                   # web app on localhost:5173
+cd extraction && uvicorn opdly_extraction.main:app --reload --port 8100                 # reads scans and text
 ```
-Open http://localhost:5173. The web dev server forwards `/api`, `/admin` and `/static` to the backend, so the browser sees one origin and the session and CSRF cookies work as they will in production.
+Open http://localhost:5173. The web dev server forwards `/api`, `/admin` and `/static` to the backend, so the browser sees one origin and the session and CSRF cookies work as they will in production. It also forwards `/s3` to moto, where the browser uploads and views scans.
+
+The extraction service takes its jobs from the queue, so it can start before or after the backend, and the app works without it: a scan is saved, and its reading waits on the queue until the service runs, or is given up after 3 minutes. http://localhost:8100/health says whether it is taking jobs and whether it can read photos ([D-0017](decisions/0017-scans-and-extraction.md)).
 
 The backend needs an ASGI server for its live updates ([D-0016](decisions/0016-live-updates.md)). `--timeout-graceful-shutdown` stops a reload from waiting for open streams to end. `python manage.py runserver` still works, but screens then fall back to checking every few seconds.
 
@@ -82,11 +87,12 @@ Never load real patient data into a development database.
 ## Tests and checks
 ```sh
 cd backend && pytest        # backend tests, against a throwaway PostgreSQL database and the local Redis
-ruff check backend && ruff format --check backend
+cd extraction && pytest     # the extraction service's tests
+ruff check backend extraction && ruff format --check backend extraction
 cd web && npm run build     # type check and production build
 cd web && npm run lint
 ```
-The backend tests call the API over HTTP, the way the web app does, rather than calling functions inside a module. A module can be rewritten from scratch and checked against the same tests. The tests in `backend/live` use the real Redis, each under a prefix of its own, so a running development server doesn't disturb them.
+The backend tests call the API over HTTP, the way the web app does, rather than calling functions inside a module. A module can be rewritten from scratch and checked against the same tests. The tests in `backend/live` use the real Redis, each under a prefix of its own, so a running development server doesn't disturb them. Tests that need S3 or SQS use moto inside the test process (the `cloud` fixture), never the moto server, and play the extraction service through its endpoints.
 
 ## API types
 The web app's request and response types are generated from the backend's OpenAPI schema. After changing an endpoint or schema in the backend, regenerate them:
@@ -112,9 +118,13 @@ This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit bot
 | `backend/handoffs` | Patients and sections passed to the nurses or one person, and the task list built from a visit's rows |
 | `backend/printing` | Printed visits: what goes on the patient's copy, the full record and the receipt (`services.py`), the A4 page (`templates/printing`), and the PDF (`pdf.py`, WeasyPrint) |
 | `backend/live` | Live updates: publishing events (`events.py`), the streams screens listen on (`streams.py`), and who is editing which section of a visit (`editing.py`) |
+| `backend/scans` | Scans on a patient's record: the file in S3 (`storage.py`), what was read from each and its confirmation, and `cloud_setup` for the local bucket and queue |
+| `backend/assist` | Jobs for the extraction service: fill from text, reading a scan, the queue (`queue.py`), the shape every suggestion must have (`suggestions.py`), and the service's own endpoints |
+| `backend/config/aws.py` | The S3 and SQS clients, pointed at moto locally |
+| `extraction/opdly_extraction` | The extraction service: the queue worker (`worker.py`), its health check (`main.py`), getting text out of a file (`reading.py`), the providers (`providers/`), and the pattern reader behind "rules" (`parsing.py`) |
 | `web/src/pages` | One file per screen |
 | `web/src/components` | Shared pieces; `components/visit` holds the visit screen's parts, `components/ui` the shadcn/ui components |
-| `web/src/lib` | Login, queue and visit data (including saving as the doctor types), live updates and who is editing, bills, hand-offs and tasks, printing, text in Hindi and English, formatting |
+| `web/src/lib` | Login, queue and visit data (including saving as the doctor types), live updates and who is editing, bills, hand-offs and tasks, printing, scans and fill from text, text in Hindi and English, formatting |
 | `web/src/api` | The API client and the generated types |
 
 In each backend app, `models.py` holds the tables, `services.py` the rules, `schemas.py` the request and response shapes, `api.py` the endpoints, and `tests/` the tests. Small apps keep their shapes in `api.py`.
@@ -124,7 +134,7 @@ In each backend app, `models.py` holds the tables, `services.py` the rules, `sch
 | Path | Contents |
 |---|---|
 | `env/bin` | micromamba, Python launchers |
-| `env/tools` | Node.js, npm, PostgreSQL, Redis, uv |
+| `env/tools` | Node.js, npm, PostgreSQL, Redis, uv, Pango, Tesseract |
 | `env/python` | Python installations managed by uv |
 | `env/venv` | The project virtualenv |
 | `env/data` | Database files |

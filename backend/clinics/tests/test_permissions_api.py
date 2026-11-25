@@ -19,6 +19,7 @@ def test_everyone_sees_the_permissions_with_labels(nurse_client):
         "write_visit",
         "write_history",
         "edit_patient",
+        "add_scans",
     }
 
 

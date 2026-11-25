@@ -182,6 +182,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clinic/assist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assist Settings
+         * @description The clinic's automatic help, each kind on or off (principle 2, D-0017).
+         */
+        get: operations["clinics_api_assist_settings"];
+        /** Set Assist Settings */
+        put: operations["clinics_api_set_assist_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clinic/staff": {
         parameters: {
             query?: never;
@@ -1112,6 +1133,231 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scans
+         * @description A patient's scans, the newest document first (requirements §9).
+         */
+        get: operations["scans_api_list_scans"];
+        put?: never;
+        /**
+         * Add Scan
+         * @description Announce a file, and get a link to upload it to.
+         *
+         *     The browser then sends the file straight to the bucket, and calls
+         *     `…/uploaded`. Until then the scan isn't on the patient's record.
+         */
+        post: operations["scans_api_add_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/uploaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan Uploaded
+         * @description The file is in the bucket: put the scan on the patient's record.
+         *
+         *     It is sent for reading when the clinic has that switched on. Whatever the
+         *     reading comes to, the scan is saved.
+         */
+        post: operations["scans_api_scan_uploaded"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scan File
+         * @description Send the browser to the file, by a link that works for a few minutes.
+         */
+        get: operations["scans_api_scan_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Scan
+         * @description What kind of document it is, whose, its date, and the clinic's own note on it.
+         */
+        put: operations["scans_api_update_scan"];
+        post?: never;
+        /**
+         * Delete Scan
+         * @description Delete a scan for good, with its file and everything read from it.
+         *
+         *     For one added by mistake, say to the wrong patient. It can't be undone.
+         */
+        delete: operations["scans_api_delete_scan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Scan
+         * @description Send the scan for reading again. Suggestions nobody confirmed are replaced.
+         */
+        post: operations["scans_api_read_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{scan_id}/fields/{field_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Confirm Field
+         * @description A doctor confirms what was read, after correcting it if need be (D-0004).
+         *
+         *     A confirmed date becomes the document's date.
+         */
+        put: operations["scans_api_confirm_field"];
+        post?: never;
+        /**
+         * Reject Field
+         * @description A doctor rejects what was read, or removes something confirmed by mistake.
+         *
+         *     It is deleted. The scan itself still shows what the document says.
+         */
+        delete: operations["scans_api_reject_field"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assist/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill From Text
+         * @description Turn dictated or typed text into suggestions for a visit (requirements §10).
+         *
+         *     The answer comes later, from the extraction service: fetch the job again
+         *     when a live update names it. Nothing is written in the visit; the web app
+         *     adds what the doctor accepts.
+         */
+        post: operations["assist_api_fill_from_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assist/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["assist_api_get_job"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assist/service/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Take Job
+         * @description What to read. Asking marks the job as being read; asking again is harmless.
+         */
+        get: operations["assist_api_take_job"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assist/service/jobs/{job_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Job
+         * @description The suggestions, or why there are none.
+         */
+        post: operations["assist_api_answer_job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1283,6 +1529,8 @@ export interface components {
             family_conditions: string[];
             /** Relations */
             relations: components["schemas"]["RelationOut"][];
+            /** Fill From Text */
+            fill_from_text: boolean;
         };
         /** PermissionOut */
         PermissionOut: {
@@ -1290,7 +1538,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "call_patient" | "start_visit" | "open_close_joining" | "write_visit" | "write_history" | "edit_patient";
+            action: "call_patient" | "start_visit" | "open_close_joining" | "write_visit" | "write_history" | "edit_patient" | "add_scans";
             /** Label */
             label: string;
             /**
@@ -1361,6 +1609,27 @@ export interface components {
             footer: string;
             /** Patient Copy */
             patient_copy?: {
+                [key: string]: boolean;
+            };
+        };
+        /** AssistSwitchOut */
+        AssistSwitchOut: {
+            /**
+             * Switch
+             * @enum {string}
+             */
+            switch: "read_scans" | "fill_from_text";
+            /** Label */
+            label: string;
+            /** On */
+            on: boolean;
+            /** Default */
+            default: boolean;
+        };
+        /** AssistSettingsIn */
+        AssistSettingsIn: {
+            /** Switches */
+            switches: {
                 [key: string]: boolean;
             };
         };
@@ -1498,6 +1767,8 @@ export interface components {
             write_history: boolean;
             /** Edit Patient */
             edit_patient: boolean;
+            /** Add Scans */
+            add_scans: boolean;
         };
         /** PatientOut */
         PatientOut: {
@@ -2826,6 +3097,261 @@ export interface components {
             /** Device */
             device: string;
         };
+        /**
+         * ReadingOut
+         * @description How the automatic reading of a scan went.
+         */
+        ReadingOut: {
+            /** Status */
+            status: string;
+            /** Error */
+            error: string;
+            /** Provider */
+            provider: string;
+        };
+        /** ScanFieldOut */
+        ScanFieldOut: {
+            /** Id */
+            id: number;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests" | "date" | "results";
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+            /** Source */
+            source: string;
+            /** Verified */
+            verified: boolean;
+            /** Verified By */
+            verified_by: string;
+            /** Verified At */
+            verified_at: string | null;
+            /** Edited */
+            edited: boolean;
+        };
+        /** ScanOut */
+        ScanOut: {
+            /** Id */
+            id: number;
+            /** Patient Id */
+            patient_id: number;
+            /** Visit Id */
+            visit_id: number | null;
+            test: components["schemas"]["ScanTestOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prescription" | "report" | "other";
+            /** Title */
+            title: string;
+            /** Note */
+            note: string;
+            /** Document Date */
+            document_date: string | null;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Size */
+            size: number;
+            /** Uploaded By */
+            uploaded_by: string;
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            reading: components["schemas"]["ReadingOut"] | null;
+            /** Fields */
+            fields: components["schemas"]["ScanFieldOut"][];
+            /** Can Delete */
+            can_delete: boolean;
+        };
+        /** ScanTestOut */
+        ScanTestOut: {
+            /** Visit Id */
+            visit_id: number;
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /** Name */
+            name: string;
+        };
+        /** UploadOut */
+        UploadOut: {
+            scan: components["schemas"]["ScanOut"];
+            /** Upload Url */
+            upload_url: string;
+            /** Upload Headers */
+            upload_headers: {
+                [key: string]: string;
+            };
+        };
+        /** ScanIn */
+        ScanIn: {
+            /** Patient Id */
+            patient_id: number;
+            /** Visit Id */
+            visit_id?: number | null;
+            /** Test Uid */
+            test_uid?: string | null;
+            /**
+             * Kind
+             * @default other
+             * @enum {string}
+             */
+            kind: "prescription" | "report" | "other";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Document Date */
+            document_date?: string | null;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Size */
+            size: number;
+        };
+        /** ScanDetailsIn */
+        ScanDetailsIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prescription" | "report" | "other";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Document Date */
+            document_date?: string | null;
+        };
+        /** FieldIn */
+        FieldIn: {
+            /** Values */
+            values?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** JobOut */
+        JobOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Error */
+            error: string;
+            /** Provider */
+            provider: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["JobSuggestionOut"][];
+        };
+        /** JobSuggestionOut */
+        JobSuggestionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests" | "date" | "results";
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+            /** Source */
+            source: string;
+            /** List Id */
+            list_id: number | null;
+        };
+        /** FillIn */
+        FillIn: {
+            /** Visit Id */
+            visit_id: number;
+            /** Text */
+            text: string;
+        };
+        /** HintsOut */
+        HintsOut: {
+            /** Symptoms */
+            symptoms: string[];
+            /** Medicines */
+            medicines: string[];
+            /** Tests */
+            tests: string[];
+            /** Procedures */
+            procedures: string[];
+        };
+        /** JobFileOut */
+        JobFileOut: {
+            /** Url */
+            url: string;
+            /** Content Type */
+            content_type: string;
+            /** Kind */
+            kind: string;
+        };
+        /** JobInputOut */
+        JobInputOut: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+            file: components["schemas"]["JobFileOut"] | null;
+            hints: components["schemas"]["HintsOut"];
+        };
+        /** ResultIn */
+        ResultIn: {
+            /**
+             * Provider
+             * @default
+             */
+            provider: string;
+            /** Suggestions */
+            suggestions?: components["schemas"]["Suggestion"][];
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+        };
+        /** Suggestion */
+        Suggestion: {
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "symptoms" | "notes" | "medicines" | "precautions" | "procedures" | "tests" | "date" | "results";
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3107,6 +3633,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrintSettingsOut"];
+                };
+            };
+        };
+    };
+    clinics_api_assist_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistSwitchOut"][];
+                };
+            };
+        };
+    };
+    clinics_api_set_assist_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistSwitchOut"][];
                 };
             };
         };
@@ -4392,6 +4962,304 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EditingOut"];
                 };
+            };
+        };
+    };
+    scans_api_list_scans: {
+        parameters: {
+            query: {
+                patient_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"][];
+                };
+            };
+        };
+    };
+    scans_api_add_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+        };
+    };
+    scans_api_scan_uploaded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+        };
+    };
+    scans_api_scan_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scans_api_update_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanDetailsIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+        };
+    };
+    scans_api_delete_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scans_api_read_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+        };
+    };
+    scans_api_confirm_field: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+                field_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+        };
+    };
+    scans_api_reject_field: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+                field_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanOut"];
+                };
+            };
+        };
+    };
+    assist_api_fill_from_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+        };
+    };
+    assist_api_get_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+        };
+    };
+    assist_api_take_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInputOut"];
+                };
+            };
+        };
+    };
+    assist_api_answer_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,6 +1,6 @@
 # uv workspace: one virtualenv (env/venv) for every Python package in the repo.
 [tool.uv.workspace]
-members = ["backend"]
+members = ["backend", "extraction"]
 
 [dependency-groups]
 dev = [
@@ -8,13 +8,14 @@ dev = [
     "pytest-django>=4.9",
     "time-machine>=2.15",
     "ruff>=0.7",
+    "moto[s3,server,sqs]>=5.2.5",
 ]
 
 [tool.ruff]
 line-length = 100
 target-version = "py314"
 extend-exclude = ["**/migrations"]
-src = ["backend"]
+src = ["backend", "extraction"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "DJ"]

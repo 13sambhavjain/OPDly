@@ -46,12 +46,15 @@ export function VisitSummary({
   visitFields,
   results = [],
   resultsFor,
+  scansOf,
 }: {
   content: Schemas['VisitContent']
   visitFields: FieldDef[]
   results?: TestResult[]
   /** The visit whose test results can be typed in here, when the user may write in it. */
   resultsFor?: number
+  /** Whose scans to show under the tests, and whether one can be attached here. */
+  scansOf?: { patientId: number; visitId: number; canAdd: boolean }
 }) {
   const content = fullContent(partial)
   const known = new Set(visitFields.map((f) => f.key))
@@ -108,6 +111,7 @@ export function VisitSummary({
                 uid={test.uid}
                 result={results.find((r) => r.uid === test.uid)}
                 canWrite={resultsFor !== undefined}
+                scansOf={scansOf}
               />
             </li>
           ))}

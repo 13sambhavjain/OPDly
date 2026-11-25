@@ -30,6 +30,7 @@ import { BillCard } from '@/components/visit/BillCard'
 import { ConditionsCard } from '@/components/visit/ConditionsCard'
 import { FamilyHistoryCard } from '@/components/visit/FamilyHistoryCard'
 import { FieldInput } from '@/components/visit/FieldInput'
+import { FillFromTextCard } from '@/components/visit/FillFromTextCard'
 import { FinishDialog } from '@/components/visit/FinishDialog'
 import { MedicinesSection } from '@/components/visit/MedicinesSection'
 import { PassDialog } from '@/components/visit/PassDialog'
@@ -38,13 +39,15 @@ import { PrintDialog } from '@/components/visit/PrintDialog'
 import { PatientFieldsCard } from '@/components/visit/PatientFieldsCard'
 import { ProceduresSection } from '@/components/visit/ProceduresSection'
 import { type Column, RowsSection } from '@/components/visit/RowsSection'
+import { ScansCard } from '@/components/visit/ScansCard'
 import { TestsSection } from '@/components/visit/TestsSection'
 import { VisitSummary } from '@/components/visit/VisitSummary'
+import { type Suggestion, withSuggestion } from '@/lib/assist'
 import { atLeast, useMe } from '@/lib/auth'
 import { SECTION_OF, type SectionName, useEditing } from '@/lib/editing'
 import { formatDate } from '@/lib/format'
 import { copyLabel, optionsFor, type PrintOptions, wantsCopy } from '@/lib/printing'
-import { addRows } from '@/lib/sets'
+import { addRows, useLabTests, useProcedures } from '@/lib/sets'
 import {
   type Condition,
   conditionDetails,
@@ -145,6 +148,7 @@ export function VisitPage() {
                   visitFields={form.data.visit_fields}
                   results={visit.data.test_results}
                   resultsFor={allowed.write_visit ? visit.data.id : undefined}
+                  scansOf={{ patientId: patient.id, visitId: visit.data.id, canAdd: allowed.add_scans }}
                 />
               </CardContent>
             </Card>
@@ -182,6 +186,12 @@ export function VisitPage() {
             patient={patient}
             form={form.data}
             canEdit={allowed.edit_patient}
+          />
+          <ScansCard
+            patientId={patient.id}
+            visitId={visitId}
+            canAdd={allowed.add_scans}
+            canConfirm={canFinish}
           />
           <PastVisits visit={visit.data} form={form.data} />
         </div>
@@ -322,6 +332,21 @@ function VisitEditor({
     </EditingSection>
   )
 
+  // Suggestions from "fill from text" the doctor accepted (D-0017). A test or a
+  // procedure from the clinic's list brings its instructions, as when it is picked.
+  const labTests = useLabTests()
+  const procedures = useProcedures()
+  function addSuggestions(suggestions: Suggestion[]) {
+    const instructions = (s: Suggestion) => {
+      const list = s.section === 'tests' ? labTests.data : s.section === 'procedures' ? procedures.data : undefined
+      return list?.find((item) => item.id === s.list_id)?.instructions ?? ''
+    }
+    for (const suggestion of suggestions) editing.touch(suggestion.section as SectionName)
+    setDraft((d) =>
+      suggestions.reduce((content, s) => withSuggestion(content, s, instructions(s)) ?? content, d),
+    )
+  }
+
   // A prescription set writes in these sections, so it waits for whoever has one.
   const setsBlockedBy = PRESCRIPTION_SECTIONS.map(editing.heldElsewhere).find(Boolean)?.name
 
@@ -375,6 +400,14 @@ function VisitEditor({
 
   return (
     <>
+      {form.fill_from_text && (
+        <FillFromTextCard
+          visitId={visit.id}
+          draft={draft}
+          heldBy={(name) => editing.heldElsewhere(name as SectionName)?.name}
+          onAdd={addSuggestions}
+        />
+      )}
       {form.visit_fields.length > 0 &&
         section(
           'details',
@@ -501,6 +534,7 @@ function VisitEditor({
           rows={draft.tests}
           note={draft.tests_note}
           canWriteResults
+          canAddScans={visit.allowed.add_scans}
           onRows={set('tests')}
           onNote={set('tests_note')}
         />,
@@ -696,6 +730,11 @@ function PastVisits({ visit, form }: { visit: Visit; form: VisitForm }) {
                   results={past.test_results}
                   // The patient often brings an earlier test's report to a later visit.
                   resultsFor={visit.allowed.write_visit ? past.id : undefined}
+                  scansOf={{
+                    patientId: visit.patient.id,
+                    visitId: past.id,
+                    canAdd: visit.allowed.add_scans,
+                  }}
                 />
               </div>
             </details>

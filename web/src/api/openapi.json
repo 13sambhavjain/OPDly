@@ -397,6 +397,77 @@
         ]
       }
     },
+    "/api/clinic/assist": {
+      "get": {
+        "operationId": "clinics_api_assist_settings",
+        "summary": "Assist Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssistSwitchOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's automatic help, each kind on or off (principle 2, D-0017).",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_assist_settings",
+        "summary": "Set Assist Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssistSwitchOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/clinic/staff": {
       "get": {
         "operationId": "clinics_api_staff",
@@ -2846,6 +2917,524 @@
           }
         ]
       }
+    },
+    "/api/scans": {
+      "get": {
+        "operationId": "scans_api_list_scans",
+        "summary": "List Scans",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "patient_id",
+            "schema": {
+              "title": "Patient Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScanOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "A patient's scans, the newest document first (requirements §9).",
+        "tags": [
+          "scans"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "scans_api_add_scan",
+        "summary": "Add Scan",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Announce a file, and get a link to upload it to.\n\nThe browser then sends the file straight to the bucket, and calls\n`…/uploaded`. Until then the scan isn't on the patient's record.",
+        "tags": [
+          "scans"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/uploaded": {
+      "post": {
+        "operationId": "scans_api_scan_uploaded",
+        "summary": "Scan Uploaded",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The file is in the bucket: put the scan on the patient's record.\n\nIt is sent for reading when the clinic has that switched on. Whatever the\nreading comes to, the scan is saved.",
+        "tags": [
+          "scans"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/file": {
+      "get": {
+        "operationId": "scans_api_scan_file",
+        "summary": "Scan File",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Found"
+          }
+        },
+        "description": "Send the browser to the file, by a link that works for a few minutes.",
+        "tags": [
+          "scans"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scans/{scan_id}": {
+      "put": {
+        "operationId": "scans_api_update_scan",
+        "summary": "Update Scan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What kind of document it is, whose, its date, and the clinic's own note on it.",
+        "tags": [
+          "scans"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanDetailsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "scans_api_delete_scan",
+        "summary": "Delete Scan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Delete a scan for good, with its file and everything read from it.\n\nFor one added by mistake, say to the wrong patient. It can't be undone.",
+        "tags": [
+          "scans"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/read": {
+      "post": {
+        "operationId": "scans_api_read_scan",
+        "summary": "Read Scan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Send the scan for reading again. Suggestions nobody confirmed are replaced.",
+        "tags": [
+          "scans"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/fields/{field_id}": {
+      "put": {
+        "operationId": "scans_api_confirm_field",
+        "summary": "Confirm Field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "field_id",
+            "schema": {
+              "title": "Field Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A doctor confirms what was read, after correcting it if need be (D-0004).\n\nA confirmed date becomes the document's date.",
+        "tags": [
+          "scans"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "scans_api_reject_field",
+        "summary": "Reject Field",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "field_id",
+            "schema": {
+              "title": "Field Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A doctor rejects what was read, or removes something confirmed by mistake.\n\nIt is deleted. The scan itself still shows what the document says.",
+        "tags": [
+          "scans"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/assist/fill": {
+      "post": {
+        "operationId": "assist_api_fill_from_text",
+        "summary": "Fill From Text",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Turn dictated or typed text into suggestions for a visit (requirements §10).\n\nThe answer comes later, from the extraction service: fetch the job again\nwhen a live update names it. Nothing is written in the visit; the web app\nadds what the doctor accepts.",
+        "tags": [
+          "assist"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/assist/jobs/{job_id}": {
+      "get": {
+        "operationId": "assist_api_get_job",
+        "summary": "Get Job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "assist"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/assist/service/jobs/{job_id}": {
+      "get": {
+        "operationId": "assist_api_take_job",
+        "summary": "Take Job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInputOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What to read. Asking marks the job as being read; asking again is harmless.",
+        "tags": [
+          "extraction service"
+        ],
+        "security": [
+          {
+            "ServiceAuth": []
+          }
+        ]
+      }
+    },
+    "/api/assist/service/jobs/{job_id}/result": {
+      "post": {
+        "operationId": "assist_api_answer_job",
+        "summary": "Answer Job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "title": "Job Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "The suggestions, or why there are none.",
+        "tags": [
+          "extraction service"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ServiceAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3231,6 +3820,10 @@
             },
             "title": "Relations",
             "type": "array"
+          },
+          "fill_from_text": {
+            "title": "Fill From Text",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3239,7 +3832,8 @@
           "conditions",
           "symptoms",
           "family_conditions",
-          "relations"
+          "relations",
+          "fill_from_text"
         ],
         "title": "VisitFormOut",
         "type": "object"
@@ -3253,7 +3847,8 @@
               "open_close_joining",
               "write_visit",
               "write_history",
-              "edit_patient"
+              "edit_patient",
+              "add_scans"
             ],
             "title": "Action",
             "type": "string"
@@ -3305,7 +3900,8 @@
                 "open_close_joining",
                 "write_visit",
                 "write_history",
-                "edit_patient"
+                "edit_patient",
+                "add_scans"
               ]
             },
             "title": "Permissions",
@@ -3488,6 +4084,60 @@
           }
         },
         "title": "PrintSettingsIn",
+        "type": "object"
+      },
+      "AssistSwitchOut": {
+        "properties": {
+          "switch": {
+            "enum": [
+              "read_scans",
+              "fill_from_text"
+            ],
+            "title": "Switch",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "default": {
+            "type": "boolean",
+            "title": "Default"
+          }
+        },
+        "required": [
+          "switch",
+          "label",
+          "on",
+          "default"
+        ],
+        "title": "AssistSwitchOut",
+        "type": "object"
+      },
+      "AssistSettingsIn": {
+        "properties": {
+          "switches": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "enum": [
+                "read_scans",
+                "fill_from_text"
+              ]
+            },
+            "title": "Switches",
+            "type": "object"
+          }
+        },
+        "required": [
+          "switches"
+        ],
+        "title": "AssistSettingsIn",
         "type": "object"
       },
       "StaffOut": {
@@ -3762,6 +4412,10 @@
           "edit_patient": {
             "title": "Edit Patient",
             "type": "boolean"
+          },
+          "add_scans": {
+            "title": "Add Scans",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3770,7 +4424,8 @@
           "open_close_joining",
           "write_visit",
           "write_history",
-          "edit_patient"
+          "edit_patient",
+          "add_scans"
         ],
         "title": "AllowedOut",
         "type": "object"
@@ -7058,6 +7713,695 @@
         ],
         "title": "DeviceIn",
         "type": "object"
+      },
+      "ReadingOut": {
+        "description": "How the automatic reading of a scan went.",
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "error",
+          "provider"
+        ],
+        "title": "ReadingOut",
+        "type": "object"
+      },
+      "ScanFieldOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests",
+              "date",
+              "results"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "verified_by": {
+            "title": "Verified By",
+            "type": "string"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "values",
+          "source",
+          "verified",
+          "verified_by",
+          "verified_at",
+          "edited"
+        ],
+        "title": "ScanFieldOut",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanTestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "prescription",
+              "report",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "document_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Date"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "uploaded_by": {
+            "title": "Uploaded By",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ScanFieldOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "patient_id",
+          "visit_id",
+          "test",
+          "kind",
+          "title",
+          "note",
+          "document_date",
+          "filename",
+          "content_type",
+          "size",
+          "uploaded_by",
+          "uploaded_at",
+          "reading",
+          "fields",
+          "can_delete"
+        ],
+        "title": "ScanOut",
+        "type": "object"
+      },
+      "ScanTestOut": {
+        "properties": {
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "integer"
+          },
+          "uid": {
+            "format": "uuid",
+            "title": "Uid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visit_id",
+          "uid",
+          "name"
+        ],
+        "title": "ScanTestOut",
+        "type": "object"
+      },
+      "UploadOut": {
+        "properties": {
+          "scan": {
+            "$ref": "#/components/schemas/ScanOut"
+          },
+          "upload_url": {
+            "title": "Upload Url",
+            "type": "string"
+          },
+          "upload_headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Upload Headers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "scan",
+          "upload_url",
+          "upload_headers"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
+      "ScanIn": {
+        "properties": {
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "integer"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "test_uid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Uid"
+          },
+          "kind": {
+            "default": "other",
+            "enum": [
+              "prescription",
+              "report",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "document_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Date"
+          },
+          "filename": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "content_type": {
+            "maxLength": 100,
+            "title": "Content Type",
+            "type": "string"
+          },
+          "size": {
+            "exclusiveMinimum": 0,
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patient_id",
+          "filename",
+          "content_type",
+          "size"
+        ],
+        "title": "ScanIn",
+        "type": "object"
+      },
+      "ScanDetailsIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "prescription",
+              "report",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Note",
+            "type": "string"
+          },
+          "document_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Date"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ScanDetailsIn",
+        "type": "object"
+      },
+      "FieldIn": {
+        "properties": {
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          }
+        },
+        "title": "FieldIn",
+        "type": "object"
+      },
+      "JobOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/JobSuggestionOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "error",
+          "provider",
+          "suggestions"
+        ],
+        "title": "JobOut",
+        "type": "object"
+      },
+      "JobSuggestionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "section": {
+            "enum": [
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests",
+              "date",
+              "results"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "values",
+          "source",
+          "list_id"
+        ],
+        "title": "JobSuggestionOut",
+        "type": "object"
+      },
+      "FillIn": {
+        "properties": {
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visit_id",
+          "text"
+        ],
+        "title": "FillIn",
+        "type": "object"
+      },
+      "HintsOut": {
+        "properties": {
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symptoms",
+            "type": "array"
+          },
+          "medicines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Medicines",
+            "type": "array"
+          },
+          "tests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tests",
+            "type": "array"
+          },
+          "procedures": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Procedures",
+            "type": "array"
+          }
+        },
+        "required": [
+          "symptoms",
+          "medicines",
+          "tests",
+          "procedures"
+        ],
+        "title": "HintsOut",
+        "type": "object"
+      },
+      "JobFileOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "content_type",
+          "kind"
+        ],
+        "title": "JobFileOut",
+        "type": "object"
+      },
+      "JobInputOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFileOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hints": {
+            "$ref": "#/components/schemas/HintsOut"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "file",
+          "hints"
+        ],
+        "title": "JobInputOut",
+        "type": "object"
+      },
+      "ResultIn": {
+        "properties": {
+          "provider": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Provider",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "maxItems": 100,
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "error": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "title": "ResultIn",
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "section": {
+            "enum": [
+              "symptoms",
+              "notes",
+              "medicines",
+              "precautions",
+              "procedures",
+              "tests",
+              "date",
+              "results"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          },
+          "source": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "values"
+        ],
+        "title": "Suggestion",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -7065,6 +8409,10 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "sessionid"
+      },
+      "ServiceAuth": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   },

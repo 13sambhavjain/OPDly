@@ -68,6 +68,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - One device edits a section of a visit at a time. Others see who has it, read-only, and can ask for it; it passes over when the editor agrees or stops typing, and is free 20 seconds after the last keystroke.
   - A prescription set waits while someone else has a section it writes in, and finishing warns when someone else is still editing.
   - A patient sent to the nurses sees "go to the nurse" on their status page, in Hindi and English, until the nurses are done.
+- Prototype slice 8: scans and fill from text (D-0017, proposed).
+  - Scans on the patient's record: a photo or PDF of an old prescription or report, marked external, with its kind, whom it is from, its date and a note. The browser uploads it straight to S3 by a signed link; a new permission, nurses by default, decides who adds scans.
+  - A scan can be attached to a test as its result.
+  - A new scan is read automatically into suggestions marked "not checked", each with the text it was read from. A doctor confirms, corrects or rejects each one; a confirmed date becomes the document's date.
+  - "Fill from text" in a visit: typed or dictated text comes back as suggested symptoms, medicines, tests, precautions, procedures and notes, each added only when chosen.
+  - The extraction service, a separate FastAPI program, takes jobs from SQS and answers with suggestions the backend checks. Its first provider reads by pattern, with Tesseract for photos.
+  - A doctor switches reading scans and fill from text on or off on the Settings screen.
+  - moto stands in for S3 and SQS locally, started by `scripts/services.sh`; Tesseract joins `./env`.
+- A button on the login page shows or hides the password as it is typed.
 
 ### Changed
 - The backend runs on Uvicorn, for its live updates. `runserver` still works, without them.

@@ -10,3 +10,6 @@ dependencies:
   - uv
   # Pango and its libraries, which WeasyPrint draws PDFs with (D-0006).
   - libpango
+  # Reads the printed text in a photographed scan, for the extraction service
+  # (D-0017). Optional: without it, photos are saved and not read.
+  - tesseract

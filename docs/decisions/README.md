@@ -22,3 +22,4 @@ An accepted decision is never rewritten. A newer decision supersedes it, and the
 | [D-0014](0014-billing-and-handoff.md) | Billing, hand-off and the nurse task list | 2026-11-08 | proposed |
 | [D-0015](0015-prescription-output.md) | Printed prescriptions and receipts | 2026-11-08 | proposed |
 | [D-0016](0016-live-updates.md) | Live updates and editing a section | 2026-11-09 | proposed |
+| [D-0017](0017-scans-and-extraction.md) | Scans, fill from text and the extraction service | 2026-11-25 | proposed |

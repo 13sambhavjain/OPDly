@@ -36,8 +36,10 @@ flowchart LR
   - **Login:** Django sessions in a cookie, with a CSRF token on every write. Sessions last 90 days from last use ([D-0003](decisions/0003-login-v1.md)). "Log out other devices" ends every other session of that user.
   - **Server:** Uvicorn, an ASGI server, because a stream stays open for minutes.
   - **Live updates:** each write publishes a short event through Redis when it commits. Open screens hear it on a stream and refetch through the API, so an event carries no patient data. Screens also check every 60 seconds for what no event announces, and as often as they used to (every 5 to 10 seconds) when they have no stream ([D-0016](decisions/0016-live-updates.md)).
-- **Extraction service (FastAPI):** takes jobs from SQS, reads the file from S3, runs the configured provider (a local model or an external service), and sends suggested fields back to the main backend. Suggestions stay unverified until the doctor confirms them.
+- **Extraction service (FastAPI):** takes jobs from SQS, asks the main backend what to read (text, or a short-lived link to a scan in S3), runs the configured provider, and sends suggested fields back. The backend checks every answer's shape. Suggestions stay unverified until the doctor confirms them. The first provider reads by pattern, with Tesseract for photos; a local model or an external service can be added behind the same interface ([D-0017](decisions/0017-scans-and-extraction.md)).
 - **PostgreSQL:** all patient and clinic data, including clinic-defined fields and clinic settings (JSON columns). Every row carries a clinic ID. Name matching uses the `pg_trgm` extension.
+- **S3:** scans, uploaded and viewed by the browser through links the backend signs for a few minutes. The bucket itself is private.
+- **SQS:** jobs for the extraction service. A message is a job's ID only, so no patient data waits in the queue.
 - **Redis:** events for live updates, who is editing which section of a visit, rate limits on the public QR form, caching. Nothing in it is the only copy of anything, and the app keeps working without it, more slowly.
 - **DynamoDB:** the append-only activity log. The backend can add entries but cannot change or delete them.
 
@@ -51,10 +53,11 @@ flowchart LR
    - The visit is handed off to the nurse task list or straight to the patient. A doctor can reopen it the same day.
    - Each step is recorded in the activity log.
 3. **Scan import:**
-   - The scan uploads to S3 through a signed link.
+   - The scan uploads to S3 through a signed link, and the backend checks it arrived before putting it on the patient's record.
    - The backend queues a job, and the extraction service returns suggested fields.
-   - The doctor confirms or edits each field. The scan stays attached and marked external.
-4. **Prescription output:** the backend renders an A4 PDF to print or download, leaving out of the patient's copy what the clinic chooses ([D-0015](decisions/0015-prescription-output.md)). It isn't stored.
+   - A doctor confirms, corrects or rejects each field. The scan stays attached and marked external ([D-0017](decisions/0017-scans-and-extraction.md)).
+4. **Fill from text:** the doctor's dictated or typed text goes to the extraction service the same way. Its suggestions come back to the visit screen, which adds the ones the doctor chooses.
+5. **Prescription output:** the backend renders an A4 PDF to print or download, leaving out of the patient's copy what the clinic chooses ([D-0015](decisions/0015-prescription-output.md)). It isn't stored.
 
 ## Environments
 - **Local:** native processes from the contained `./env` folder: PostgreSQL, Redis, the backend and the extraction service, with moto standing in for S3, SQS and DynamoDB ([D-0007](decisions/0007-local-dev-environment.md), [development](development.md)).

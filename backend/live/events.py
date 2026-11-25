@@ -78,3 +78,13 @@ def editing_changed(clinic_id: int, visit_id: int) -> None:
 
 def settings_changed(clinic_id: int) -> None:
     _publish(staff_channel(clinic_id), type="settings")
+
+
+def scans_changed(clinic_id: int, patient_id: int) -> None:
+    """A patient's scans, or what was read from one."""
+    _publish(staff_channel(clinic_id), type="scans", patient_id=patient_id)
+
+
+def job_changed(clinic_id: int, job_id: int) -> None:
+    """The extraction service answered a job, or the job failed (D-0017)."""
+    _publish(staff_channel(clinic_id), type="job", id=job_id)

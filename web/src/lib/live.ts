@@ -19,6 +19,8 @@ type LiveEvent =
   | { type: 'patient' }
   | { type: 'editing'; visit_id: number }
   | { type: 'settings' }
+  | { type: 'scans'; patient_id: number }
+  | { type: 'job'; id: number }
 
 const SLOW_POLL_MS = 60_000
 // After the server refused a stream (say, Redis is away), try again this much later.
@@ -99,6 +101,8 @@ function refresher(queryClient: QueryClient) {
   const groups = new Set<string>()
   const visits = new Map<number, number | null>()
   const editing = new Set<number>()
+  // Query keys named by an ID, such as one patient's scans or one job.
+  const keyed = new Map<string, [string, number]>()
   let timer: ReturnType<typeof setTimeout> | undefined
 
   function flush() {
@@ -115,6 +119,8 @@ function refresher(queryClient: QueryClient) {
     visits.clear()
     for (const id of editing) queryClient.invalidateQueries({ queryKey: ['editing', id] })
     editing.clear()
+    for (const queryKey of keyed.values()) queryClient.invalidateQueries({ queryKey })
+    keyed.clear()
   }
 
   function gather(event: LiveEvent) {
@@ -136,6 +142,12 @@ function refresher(queryClient: QueryClient) {
       case 'editing':
         editing.add(event.visit_id)
         break
+      case 'scans':
+        keyed.set(`scans-${event.patient_id}`, ['scans', event.patient_id])
+        break
+      case 'job':
+        keyed.set(`job-${event.id}`, ['job', event.id])
+        break
       case 'settings':
         // Permissions and prices reach most screens.
         queryClient.invalidateQueries()
@@ -148,7 +160,9 @@ function refresher(queryClient: QueryClient) {
     gather,
     /** What may have changed while no stream was open. */
     catchUp() {
-      for (const group of ['queue', 'handoffs', 'visit', 'editing']) groups.add(group)
+      for (const group of ['queue', 'handoffs', 'visit', 'editing', 'scans', 'job']) {
+        groups.add(group)
+      }
       timer ??= setTimeout(flush, GATHER_MS)
     },
     stop: () => clearTimeout(timer),

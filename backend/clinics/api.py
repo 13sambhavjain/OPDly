@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.conf import settings as django_settings
 from django.http import HttpRequest
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
@@ -14,7 +15,10 @@ from patients.models import Relation
 from patients.schemas import RelationName
 
 from .settings_schema import (
+    ASSIST_SWITCHES,
     COPY_PARTS,
+    AssistSettings,
+    AssistSwitch,
     ConditionDef,
     CopyPart,
     FieldDef,
@@ -40,6 +44,8 @@ class VisitFormOut(Schema):
     symptoms: list[str]
     family_conditions: list[str]
     relations: list[RelationOut]
+    # Whether the visit screen offers "fill from text" (D-0017).
+    fill_from_text: bool
 
 
 @router.get("/visit-form", response=VisitFormOut)
@@ -52,6 +58,7 @@ def visit_form(request: HttpRequest):
         symptoms=settings.lists.symptoms,
         family_conditions=settings.lists.family_conditions,
         relations=[RelationOut(value=value, label=label) for value, label in Relation.choices],
+        fill_from_text=settings.assist.fill_from_text and bool(django_settings.EXTRACTION_QUEUE),
     )
 
 
@@ -221,6 +228,53 @@ def set_printing_settings(request: HttpRequest, data: PrintSettingsIn):
     clinic.save(update_fields=["settings"])
     events.settings_changed(clinic.pk)
     return _printing(clinic)
+
+
+class AssistSwitchOut(Schema):
+    switch: AssistSwitch
+    label: str
+    on: bool
+    default: bool
+
+
+class AssistSettingsIn(Schema):
+    # Only the switches to change; the others keep their current setting.
+    switches: dict[AssistSwitch, bool]
+
+
+def _assist(clinic) -> list[AssistSwitchOut]:
+    current = clinic.get_settings().assist
+    fields = AssistSettings.model_fields
+    return [
+        AssistSwitchOut(
+            switch=switch,
+            label=fields[switch].description or switch,
+            on=getattr(current, switch),
+            default=fields[switch].default,
+        )
+        for switch in ASSIST_SWITCHES
+    ]
+
+
+@router.get("/assist", response=list[AssistSwitchOut])
+def assist_settings(request: HttpRequest):
+    """The clinic's automatic help, each kind on or off (principle 2, D-0017)."""
+    return _assist(request.auth.clinic)
+
+
+@router.put("/assist", response=list[AssistSwitchOut], auth=doctor_auth)
+def set_assist_settings(request: HttpRequest, data: AssistSettingsIn):
+    clinic = request.auth.clinic
+    settings = dict(clinic.settings)
+    settings["assist"] = {**settings.get("assist", {}), **data.switches}
+    try:
+        clinic.settings = settings
+        clinic.get_settings()
+    except ValidationError as exc:
+        raise HttpError(422, str(exc)) from exc
+    clinic.save(update_fields=["settings"])
+    events.settings_changed(clinic.pk)
+    return _assist(clinic)
 
 
 class StaffOut(Schema):

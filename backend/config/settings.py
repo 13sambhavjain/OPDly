@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     "handoffs",
     "printing",
     "live",
+    "scans",
+    "assist",
 ]
 
 MIDDLEWARE = [
@@ -92,6 +94,26 @@ LIVE_STREAM_SECONDS = env.int("LIVE_STREAM_SECONDS", default=300)
 LIVE_KEEPALIVE_SECONDS = 20
 # Streams per server process. Past this, screens check for changes on a timer instead.
 LIVE_MAX_STREAMS = env.int("LIVE_MAX_STREAMS", default=500)
+
+# S3 and SQS (D-0017). Locally, moto stands in for them (scripts/services.sh), and
+# this is its address. Empty in production: the clients then find AWS by themselves.
+AWS_ENDPOINT_URL = env("OPDLY_AWS_ENDPOINT_URL", default="")
+AWS_REGION = env("OPDLY_AWS_REGION", default="ap-south-1")
+# Where scans are kept. Empty: scans are switched off, and everything else works.
+SCANS_BUCKET = env("SCANS_BUCKET", default="")
+# What the browser uses in place of the S3 address in upload and view links. Locally
+# it is a path the web dev server forwards to moto, so a phone on the Wi-Fi reaches
+# it too. Empty in production: the browser talks to S3 directly.
+S3_BROWSER_URL = env("S3_BROWSER_URL", default="")
+SCAN_MAX_BYTES = env.int("SCAN_MAX_BYTES", default=10 * 1024 * 1024)
+# How long an upload or view link works.
+SCAN_LINK_SECONDS = 300
+# The queue the extraction service takes its jobs from. Empty: nothing is read
+# automatically, and scans are still saved.
+EXTRACTION_QUEUE = env("EXTRACTION_QUEUE", default="")
+# What the extraction service sends with every request, so nobody else can ask
+# for a job or answer one. Empty: its endpoints refuse everyone.
+EXTRACTION_SERVICE_TOKEN = env("EXTRACTION_SERVICE_TOKEN", default="")
 
 AUTH_USER_MODEL = "accounts.User"
 

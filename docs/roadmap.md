@@ -23,7 +23,7 @@ The prototype is built one slice at a time. Each slice works end to end before t
 | 5. Billing and hand-off | Cost, lock, cash collected, nurse task list, the procedure list, passing a patient or a section to someone, and one visit per stay with reopening (§6, §7, [D-0014](decisions/0014-billing-and-handoff.md), proposed) | done |
 | 6. Prescription output | A4 PDF of the patient's copy or the full record, with earlier visits and a receipt; what the patient's copy shows; the doctor's details and registration number (§8, [D-0015](decisions/0015-prescription-output.md), proposed) | done |
 | 7. Live updates | Server-sent events through Redis, with a slow check kept for what no event announces (§1), asking for a section someone else is editing (§3), and "go to the nurse" on the status page (§6, [D-0016](decisions/0016-live-updates.md), proposed) | done |
-| 8. Scan import and fill from text | S3, SQS and the extraction service (§9, §10) | — |
+| 8. Scan import and fill from text | Scans on the patient's record in S3, read automatically into suggestions a doctor confirms, a scan as a test's result, "fill from text" in a visit, and the extraction service taking jobs from SQS with a first provider that reads by pattern and Tesseract (§5, §9, §10, [D-0017](decisions/0017-scans-and-extraction.md), proposed) | done |
 | 9. Activity log | DynamoDB (architecture), including a visit's history at meaningful points (below) | — |
 | 10. Settings screens | The doctor edits lists, fields and switches in the app instead of the admin panel (D-0001), including medicines, dose rules and sample patients (D-0012), the test and procedure lists and prices (D-0013, D-0014). Permissions and billing are already on the Settings screen (D-0010, D-0014) | — |
 
@@ -34,6 +34,8 @@ The prototype is built one slice at a time. Each slice works end to end before t
 **Review D-0015** (printed prescriptions, proposed) when the user chooses. Points to raise: what the patient's copy shows by default (everything except analysis and notes and family history); the registration number printed unless the doctor turns it off.
 
 **Review D-0016** (live updates and editing a section, proposed) when the user chooses. Points to raise: the 20-second and 8-second timings; a section read-only while someone else has it, rather than only showing who has it; visit details counting as one section; passing a section not handing over editing it.
+
+**Review D-0017** (scans, fill from text and the extraction service, proposed) when the user chooses. Points to raise: only a doctor confirms what was read (it could be a clinic permission); confirmed fields stay on the scan rather than feeding the patient's medicines or a test's result; "Add all" in fill from text but not for scans; which external provider to measure first, on made-up documents.
 
 **Carried into later slices** (the user's ideas from 2026-10-30, discussed in that slice's session):
 - *Settled in slice 5 (D-0014):* how long a visit lasts (one visit per stay that day, reopened the same day) and passing a patient or a section to someone (the Tasks screen). Late changes on an earlier day's visit, other than test results, still have no addendum.
@@ -66,6 +68,8 @@ The main duties apply from about May 2027. A proposal to start them earlier had 
 
 **First deployment**
 - [ ] Hosting that holds connections open for live updates, without buffering, with an idle timeout over 20 seconds, and over HTTP/2 ([D-0016](decisions/0016-live-updates.md))
+- [ ] The scans bucket: private, encrypted at rest, CORS letting the web app's address PUT and GET, and a rule deleting uploads that were never confirmed ([D-0017](decisions/0017-scans-and-extraction.md))
+- [ ] The extraction queue, somewhere to run the extraction service (with Tesseract), and its shared token kept as a secret
 
 ## Later
 

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
+import { useAssistSettings, useSaveAssistSettings } from '@/lib/assist'
 import { atLeast, useMe } from '@/lib/auth'
 import { type BillingSettings, useBillingSettings, useSaveBillingSettings } from '@/lib/billing'
 import { formatMoney } from '@/lib/format'
@@ -106,8 +107,50 @@ export function SettingsPage() {
       </Card>
       <BillingCard canChange={canChange} />
       <PrintingCard canChange={canChange} />
+      <AssistCard canChange={canChange} />
       {canChange && <PrintDetailsCard />}
     </div>
+  )
+}
+
+/**
+ * Automatic help, each kind on or off (principle 2, D-0017). What it produces is
+ * only ever a suggestion.
+ */
+function AssistCard({ canChange }: { canChange: boolean }) {
+  const settings = useAssistSettings()
+  const save = useSaveAssistSettings()
+  if (!settings.data) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Automatic help</CardTitle>
+        <CardDescription>
+          What OPDly reads for you. It only ever suggests: a doctor confirms what was read from a
+          scan, and nothing is added to a visit until someone chooses it.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-1 divide-y">
+        {settings.data.map((item) => (
+          <div
+            key={item.switch}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+          >
+            <p className="min-w-56 flex-1 text-sm font-medium">{item.label}</p>
+            <NativeSelect
+              aria-label={item.label}
+              className="w-48"
+              disabled={!canChange || save.isPending}
+              value={item.on ? 'on' : 'off'}
+              onChange={(e) => save.mutate({ [item.switch]: e.target.value === 'on' })}
+            >
+              <option value="on">On</option>
+              <option value="off">Off</option>
+            </NativeSelect>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   )
 }
 

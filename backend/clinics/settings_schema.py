@@ -81,6 +81,9 @@ class PermissionSettings(BaseModel):
         default="nurse",
         description="Correct a patient's details (name, date of birth, phone…) and patient fields",
     )
+    add_scans: RoleName = Field(
+        default="nurse", description="Add scans to a patient's record, and change their details"
+    )
 
 
 FieldType = Literal["number", "text", "date", "choice", "yes_no"]
@@ -441,6 +444,25 @@ class PrintSettings(BaseModel):
         return self
 
 
+class AssistSettings(BaseModel):
+    """Automatic help, each kind switched off by itself (principle 2, D-0017).
+
+    What it produces is only ever a suggestion (D-0004). Each description is
+    the label the settings screen shows.
+    """
+
+    read_scans: bool = Field(
+        default=True, description="Read scans automatically and suggest what they say"
+    )
+    fill_from_text: bool = Field(
+        default=True, description="Fill from text: turn dictated or typed text into suggestions"
+    )
+
+
+AssistSwitch = Literal["read_scans", "fill_from_text"]
+ASSIST_SWITCHES: tuple[AssistSwitch, ...] = tuple(AssistSettings.model_fields)  # type: ignore[assignment]
+
+
 class ClinicSettings(BaseModel):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     patient_form: PatientFormSettings = Field(default_factory=PatientFormSettings)
@@ -452,3 +474,4 @@ class ClinicSettings(BaseModel):
     medicines: MedicineSettings = Field(default_factory=MedicineSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
     printing: PrintSettings = Field(default_factory=PrintSettings)
+    assist: AssistSettings = Field(default_factory=AssistSettings)

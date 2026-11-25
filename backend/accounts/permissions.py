@@ -13,6 +13,7 @@ Action = Literal[
     "write_visit",
     "write_history",
     "edit_patient",
+    "add_scans",
 ]
 ACTIONS: tuple[Action, ...] = (
     "call_patient",
@@ -21,6 +22,7 @@ ACTIONS: tuple[Action, ...] = (
     "write_visit",
     "write_history",
     "edit_patient",
+    "add_scans",
 )
 
 
@@ -33,6 +35,7 @@ class AllowedOut(Schema):
     write_visit: bool
     write_history: bool
     edit_patient: bool
+    add_scans: bool
 
 
 def lowest_role(user: User, action: Action) -> Role:

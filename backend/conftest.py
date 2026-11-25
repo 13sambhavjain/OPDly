@@ -29,6 +29,82 @@ def local_cache(settings):
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def no_cloud(settings):
+    """Whatever this machine's .env says, a test starts with no bucket and no queue.
+    The `cloud` fixture gives it both."""
+    settings.AWS_ENDPOINT_URL = ""
+    settings.S3_BROWSER_URL = ""
+    settings.SCANS_BUCKET = ""
+    settings.EXTRACTION_QUEUE = ""
+    settings.EXTRACTION_SERVICE_TOKEN = ""
+
+
+class Cloud:
+    """S3 and SQS as a test sees them, and the extraction service's side of a job."""
+
+    TOKEN = "test-service-token"
+
+    def __init__(self, s3, sqs, bucket: str, queue_url: str):
+        self.s3, self.sqs, self.bucket, self.queue_url = s3, sqs, bucket, queue_url
+        self.service = ApiClient(headers={"Authorization": f"Bearer {self.TOKEN}"})
+
+    def queued(self) -> list[dict]:
+        """The messages waiting on the queue, taken off it."""
+        found = self.sqs.receive_message(QueueUrl=self.queue_url, MaxNumberOfMessages=10)
+        messages = found.get("Messages", [])
+        for message in messages:
+            self.sqs.delete_message(QueueUrl=self.queue_url, ReceiptHandle=message["ReceiptHandle"])
+        return [json.loads(message["Body"]) for message in messages]
+
+    def stored(self) -> list[str]:
+        """The keys of the files in the bucket."""
+        found = self.s3.list_objects_v2(Bucket=self.bucket)
+        return [item["Key"] for item in found.get("Contents", [])]
+
+    def answer(self, job_id: int, suggestions: list | None = None, **more):
+        """Answer a job as the extraction service would."""
+        body = {"provider": "test", "suggestions": suggestions or [], **more}
+        return self.service.post_json(f"/assist/service/jobs/{job_id}/result", body)
+
+
+@pytest.fixture
+def cloud(settings):
+    """A bucket and a queue, stood in for by moto inside this process (D-0007)."""
+    from moto import mock_aws
+
+    from assist import queue
+    from config import aws
+
+    settings.SCANS_BUCKET = "test-scans"
+    settings.EXTRACTION_QUEUE = "test-extraction"
+    settings.EXTRACTION_SERVICE_TOKEN = Cloud.TOKEN
+    with mock_aws():
+        aws.client.cache_clear()
+        queue._url.cache_clear()
+        s3, sqs = aws.client("s3"), aws.client("sqs")
+        s3.create_bucket(
+            Bucket=settings.SCANS_BUCKET,
+            CreateBucketConfiguration={"LocationConstraint": settings.AWS_REGION},
+        )
+        queue_url = sqs.create_queue(QueueName=settings.EXTRACTION_QUEUE)["QueueUrl"]
+        yield Cloud(s3, sqs, settings.SCANS_BUCKET, queue_url)
+    aws.client.cache_clear()
+    queue._url.cache_clear()
+
+
+@pytest.fixture
+def committed(django_capture_on_commit_callbacks):
+    """Runs a request as a real one would end: what waits for the commit happens,
+    such as putting a job on the queue."""
+
+    def run(request):
+        with django_capture_on_commit_callbacks(execute=True):
+            return request()
+
+    return run
+
+
 @pytest.fixture
 def travel():
     """Move the clock: travel(datetime) can be called many times in one test."""

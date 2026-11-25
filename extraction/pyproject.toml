@@ -1,0 +1,20 @@
+[project]
+name = "opdly-extraction"
+version = "0.1.0"
+description = "OPDly extraction service: reads scans and turns text into suggested fields (FastAPI)"
+requires-python = ">=3.14"
+dependencies = [
+    "boto3>=1.44.3",
+    "fastapi>=0.163.1",
+    "httpx>=0.28.1",
+    "pydantic-settings>=2.16.3",
+    "pypdf>=7.1.0",
+    "uvicorn>=0.54.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

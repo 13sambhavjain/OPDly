@@ -1,5 +1,7 @@
+import { Paperclip } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { AddScanDialog } from '@/components/visit/ScansCard'
 import {
   Dialog,
   DialogContent,
@@ -18,6 +20,7 @@ import {
   useLabTests,
   useSetTestResult,
 } from '@/lib/sets'
+import { useScans } from '@/lib/scans'
 import type { Visit } from '@/lib/visit'
 
 /**
@@ -31,6 +34,7 @@ export function TestsSection({
   rows,
   note,
   canWriteResults,
+  canAddScans,
   onRows,
   onNote,
 }: {
@@ -38,6 +42,7 @@ export function TestsSection({
   rows: TestItem[]
   note: string
   canWriteResults: boolean
+  canAddScans: boolean
   onRows: (rows: TestItem[]) => void
   onNote: (note: string) => void
 }) {
@@ -73,6 +78,7 @@ export function TestsSection({
             uid={row.uid}
             result={results.get(row.uid)}
             canWrite={canWriteResults}
+            scansOf={{ patientId: visit.patient.id, visitId: visit.id, canAdd: canAddScans }}
           />
         ) : null
       }
@@ -80,22 +86,34 @@ export function TestsSection({
   )
 }
 
-/** A test's result, with a button to type it in or change it. */
+/**
+ * A test's result: typed in, attached as a scan of the report, or both
+ * (requirements §5). The buttons add or change them.
+ */
 export function TestResultLine({
   visitId,
   testName,
   uid,
   result,
   canWrite,
+  scansOf,
 }: {
   visitId: number
   testName: string
   uid: string
   result: TestResult | undefined
   canWrite: boolean
+  /** Whose scans to look in for this test's report, and whether one can be attached. */
+  scansOf?: { patientId: number; visitId: number; canAdd: boolean }
 }) {
   const [editing, setEditing] = useState(false)
-  if (!result && !canWrite) return null
+  const [attaching, setAttaching] = useState(false)
+  const scans = useScans(scansOf?.patientId)
+  const attached = (scans.data ?? []).filter(
+    (scan) => scan.test?.uid === uid && scan.test.visit_id === scansOf?.visitId,
+  )
+  const canAttach = Boolean(scansOf?.canAdd)
+  if (!result && !canWrite && !canAttach && attached.length === 0) return null
   return (
     <div className="flex flex-wrap items-center gap-x-2 pl-1 text-xs">
       {result ? (
@@ -116,6 +134,35 @@ export function TestResultLine({
         >
           {result ? 'Change result' : 'Add result'}
         </Button>
+      )}
+      {attached.map((scan) => (
+        <a
+          key={scan.id}
+          href={`/api/scans/${scan.id}/file`}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-1 underline underline-offset-2"
+        >
+          <Paperclip className="size-3" /> Scan of the report
+        </a>
+      ))}
+      {canAttach && scansOf && (
+        <Button
+          variant="outline"
+          size="xs"
+          aria-label={`Attach a scan of the result of ${testName}`}
+          onClick={() => setAttaching(true)}
+        >
+          <Paperclip /> Attach scan
+        </Button>
+      )}
+      {attaching && scansOf && (
+        <AddScanDialog
+          patientId={scansOf.patientId}
+          visitId={scansOf.visitId}
+          test={{ uid, name: testName }}
+          onClose={() => setAttaching(false)}
+        />
       )}
       {editing && (
         <ResultDialog

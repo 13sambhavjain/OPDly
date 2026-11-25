@@ -2,6 +2,8 @@ from django.http import HttpRequest
 from ninja import NinjaAPI
 
 from accounts.api import router as auth_router
+from assist.api import router as assist_router
+from assist.api import service_router
 from billing.api import router as billing_router
 from catalogue.api import router as catalogue_router
 from clinics.api import router as clinic_router
@@ -15,6 +17,7 @@ from printing.api import router as printing_router
 from queues.api import public_router
 from queues.api import router as queue_router
 from queues.services import QueueError
+from scans.api import router as scans_router
 from visits.api import router as visits_router
 
 api = NinjaAPI(title="OPDly API", version="0.1.0")
@@ -32,6 +35,10 @@ api.add_router("/billing", billing_router)
 api.add_router("/handoffs", handoffs_router)
 api.add_router("/printing", printing_router)
 api.add_router("/editing", editing_router)
+api.add_router("/scans", scans_router)
+api.add_router("/assist", assist_router)
+# The extraction service's own endpoints (D-0017). No staff login reaches them.
+api.add_router("/assist/service", service_router)
 
 
 @api.exception_handler(QueueError)
