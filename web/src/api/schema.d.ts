@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/api/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health
+         * @description Whether this server can answer: 503 when it can't reach the database.
+         *
+         *     For the proxy in front and for deploys, which wait for it. No login.
+         */
+        get: operations["config_api_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -217,6 +239,96 @@ export interface paths {
          */
         get: operations["clinics_api_staff"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinic/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Queue Settings
+         * @description OPD hours, when token numbers restart, and what the patient form asks.
+         */
+        get: operations["clinics_api_queue_settings"];
+        /** Set Queue Settings */
+        put: operations["clinics_api_set_queue_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinic/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fields Settings
+         * @description The clinic's own fields on the patient's record and at each visit (D-0001).
+         */
+        get: operations["clinics_api_fields_settings"];
+        /**
+         * Set Fields Settings
+         * @description Replace the clinic's fields. A removed field's values stay where they are.
+         */
+        put: operations["clinics_api_set_fields_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinic/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists Settings
+         * @description Special conditions, symptoms and family-history conditions the visit screen offers.
+         */
+        get: operations["clinics_api_lists_settings"];
+        /**
+         * Set Lists Settings
+         * @description Replace the lists. A condition patients still have stays on the list.
+         */
+        put: operations["clinics_api_set_lists_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clinic/medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicine Settings
+         * @description The banned-combination warning, and the sample patients rules are tried on.
+         */
+        get: operations["clinics_api_medicine_settings"];
+        /** Set Medicine Settings */
+        put: operations["clinics_api_set_medicine_settings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -740,7 +852,11 @@ export interface paths {
          */
         get: operations["medicines_api_list_drugs"];
         put?: never;
-        post?: never;
+        /**
+         * Add Drug
+         * @description Add a medicine to the clinic's list.
+         */
+        post: operations["medicines_api_add_drug"];
         delete?: never;
         options?: never;
         head?: never;
@@ -759,7 +875,13 @@ export interface paths {
          * @description A medicine with its dose rules, in words.
          */
         get: operations["medicines_api_get_drug"];
-        put?: never;
+        /**
+         * Change Drug
+         * @description Change a medicine, or turn it off. Visits that used it keep what they wrote.
+         *
+         *     A change to its strength puts its live per-kg rules back to draft.
+         */
+        put: operations["medicines_api_change_drug"];
         post?: never;
         delete?: never;
         options?: never;
@@ -809,6 +931,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/medicines/drugs/{drug_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Rule
+         * @description Add a dose rule at the end of the medicine's rules, as a draft to try.
+         */
+        post: operations["medicines_api_add_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicines/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Rule
+         * @description Change a dose rule. A live rule whose behaviour changes goes back to draft.
+         */
+        put: operations["medicines_api_change_rule"];
+        post?: never;
+        /**
+         * Delete Rule
+         * @description Delete a dose rule. Visits keep the doses they were given.
+         */
+        delete: operations["medicines_api_delete_rule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medicines/drugs/{drug_id}/rule-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Order Rules
+         * @description Put the medicine's rules in a new order. A live rule that moves goes back to draft:
+         *     the first rule that fits decides, so the order is part of what a rule does.
+         */
+        put: operations["medicines_api_order_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalogue/tests": {
         parameters: {
             query?: never;
@@ -818,11 +1005,15 @@ export interface paths {
         };
         /**
          * List Tests
-         * @description The clinic's tests. Visits offer the active ones. Kept in the admin panel for now.
+         * @description The clinic's tests. Visits offer the active ones.
          */
         get: operations["catalogue_api_list_tests"];
         put?: never;
-        post?: never;
+        /**
+         * Add Test
+         * @description Add a test to the clinic's list.
+         */
+        post: operations["catalogue_api_add_test"];
         delete?: never;
         options?: never;
         head?: never;
@@ -838,10 +1029,54 @@ export interface paths {
         };
         /**
          * List Procedures
-         * @description The clinic's procedures. Visits offer the active ones. Kept in the admin panel for now.
+         * @description The clinic's procedures. Visits offer the active ones.
          */
         get: operations["catalogue_api_list_procedures"];
         put?: never;
+        /**
+         * Add Procedure
+         * @description Add a procedure to the clinic's list.
+         */
+        post: operations["catalogue_api_add_procedure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogue/tests/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Test
+         * @description Change a test, its price, or turn it off. Visits keep what they ordered.
+         */
+        put: operations["catalogue_api_change_test"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalogue/procedures/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Procedure
+         * @description Change a procedure, its price, or turn it off. Visits keep what they ordered.
+         */
+        put: operations["catalogue_api_change_procedure"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1423,6 +1658,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** HealthOut */
+        HealthOut: {
+            /** Database */
+            database: boolean;
+            /** Redis */
+            redis: boolean;
+        };
         /** ClinicOut */
         ClinicOut: {
             /** Name */
@@ -1702,6 +1944,90 @@ export interface components {
             name: string;
             /** Role */
             role: string;
+        };
+        /** OpdWindow */
+        OpdWindow: {
+            /**
+             * Start
+             * Format: time
+             */
+            start: string;
+            /**
+             * End
+             * Format: time
+             */
+            end: string;
+        };
+        /**
+         * QueueSettingsIO
+         * @description OPD hours, token resets and the patient form (requirements §1).
+         */
+        QueueSettingsIO: {
+            /** Opd Hours */
+            opd_hours: {
+                [key: string]: components["schemas"]["OpdWindow"][];
+            };
+            /** Reset Times */
+            reset_times?: string[];
+            /** Walk Ins Only In Opd Hours */
+            walk_ins_only_in_opd_hours: boolean;
+            /** Patient Status Page */
+            patient_status_page: boolean;
+            /** Phone Required */
+            phone_required: boolean;
+        };
+        /**
+         * ExtraFieldSettings
+         * @description Fields stored on the patient's record, and fields recorded at each visit.
+         */
+        ExtraFieldSettings: {
+            /** Patient */
+            patient?: components["schemas"]["FieldDef"][];
+            /** Visit */
+            visit?: components["schemas"]["FieldDef"][];
+        };
+        /**
+         * ListSettings
+         * @description Short lists that the visit screen picks from. Typing something else always works.
+         */
+        ListSettings: {
+            /** Conditions */
+            conditions?: components["schemas"]["ConditionDef"][];
+            /** Symptoms */
+            symptoms?: string[];
+            /** Family Conditions */
+            family_conditions?: string[];
+        };
+        /** MedicineSettingsIO */
+        MedicineSettingsIO: {
+            /** Banned Combination Warning */
+            banned_combination_warning: boolean;
+            /** Sample Patients */
+            sample_patients: components["schemas"]["SamplePatient"][];
+        };
+        /**
+         * SamplePatient
+         * @description A made-up patient that dose rules are tried on before they go live (D-0001).
+         */
+        SamplePatient: {
+            /** Label */
+            label: string;
+            /** Age Years */
+            age_years: number;
+            /**
+             * Age Months
+             * @default 0
+             */
+            age_months: number;
+            /**
+             * Gender
+             * @enum {string}
+             */
+            gender: "male" | "female" | "other";
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Conditions */
+            conditions?: string[];
         };
         /** OpdWindowOut */
         OpdWindowOut: {
@@ -2813,6 +3139,18 @@ export interface components {
             when: string;
             /** Then */
             then: string;
+            /** Dose Text */
+            dose_text: string;
+            /** Mg Per Kg */
+            mg_per_kg: number | null;
+            /** Max Mg */
+            max_mg: number | null;
+            /** Frequency */
+            frequency: string;
+            /** Duration */
+            duration: string;
+            /** Warning */
+            warning: string;
             /** Note */
             note: string;
             /**
@@ -2824,28 +3162,64 @@ export interface components {
             problem: string;
         };
         /**
-         * SamplePatient
-         * @description A made-up patient that dose rules are tried on before they go live (D-0001).
+         * DrugIn
+         * @description A medicine as the doctor fills it in on the Medicines screen (slice 10).
          */
-        SamplePatient: {
-            /** Label */
-            label: string;
-            /** Age Years */
-            age_years: number;
+        DrugIn: {
+            /** Name */
+            name: string;
             /**
-             * Age Months
-             * @default 0
-             */
-            age_months: number;
-            /**
-             * Gender
+             * Form
+             * @default tablet
              * @enum {string}
              */
-            gender: "male" | "female" | "other";
-            /** Weight Kg */
-            weight_kg?: number | null;
-            /** Conditions */
-            conditions?: string[];
+            form: "tablet" | "capsule" | "syrup" | "drops" | "injection" | "inhaler" | "cream" | "sachet" | "other";
+            /** Ingredients */
+            ingredients: components["schemas"]["Ingredient"][];
+            /**
+             * Dose Unit
+             * @default
+             */
+            dose_unit: string;
+            /** Mg Per Unit */
+            mg_per_unit?: number | string | null;
+            /**
+             * Round To
+             * @default 0.5
+             */
+            round_to: number | string;
+            /**
+             * Dose
+             * @default
+             */
+            dose: string;
+            /**
+             * Frequency
+             * @default
+             */
+            frequency: string;
+            /**
+             * Timing
+             * @default
+             */
+            timing: string;
+            /**
+             * Duration
+             * @default
+             */
+            duration: string;
+            /**
+             * Precautions
+             * @default
+             */
+            precautions: string;
+            /** Price */
+            price?: number | string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
         };
         /** SuggestionOut */
         SuggestionOut: {
@@ -2893,6 +3267,112 @@ export interface components {
          * @enum {string}
          */
         Status: "draft" | "live";
+        /** RuleSavedOut */
+        RuleSavedOut: {
+            /** Id */
+            id: number;
+            /** Position */
+            position: number;
+            /** Status */
+            status: string;
+            /** Conditions */
+            conditions: {
+                [key: string]: unknown;
+            }[];
+            /** When */
+            when: string;
+            /** Then */
+            then: string;
+            /** Dose Text */
+            dose_text: string;
+            /** Mg Per Kg */
+            mg_per_kg: number | null;
+            /** Max Mg */
+            max_mg: number | null;
+            /** Frequency */
+            frequency: string;
+            /** Duration */
+            duration: string;
+            /** Warning */
+            warning: string;
+            /** Note */
+            note: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Problem */
+            problem: string;
+            /** Back To Draft */
+            back_to_draft: boolean;
+        };
+        /**
+         * RuleCondition
+         * @description One condition of a rule.
+         *
+         *     `field` is one of:
+         *     - "age_years" or "age_months": the patient's completed age on the visit's date
+         *     - "gender": "male", "female" or "other"
+         *     - "condition": an ongoing special condition, by its key on the clinic's list
+         *     - "visit.<key>" or "patient.<key>": one of the clinic's fields. A number
+         *       with units is compared in the condition's `unit`, after converting.
+         */
+        RuleCondition: {
+            /** Field */
+            field: string;
+            /** Op */
+            op: ("<" | "<=" | ">" | ">=" | "=" | "!=") | ("is" | "is_not" | "has" | "has_not");
+            /** Value */
+            value: boolean | number | string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+        };
+        /**
+         * RuleIn
+         * @description A dose rule as the doctor fills it in. Saving it puts it in draft (D-0012).
+         */
+        RuleIn: {
+            /** Conditions */
+            conditions?: components["schemas"]["RuleCondition"][];
+            /**
+             * Dose Text
+             * @default
+             */
+            dose_text: string;
+            /** Mg Per Kg */
+            mg_per_kg?: number | string | null;
+            /** Max Mg */
+            max_mg?: number | string | null;
+            /**
+             * Frequency
+             * @default
+             */
+            frequency: string;
+            /**
+             * Duration
+             * @default
+             */
+            duration: string;
+            /**
+             * Warning
+             * @default
+             */
+            warning: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** RuleOrderIn */
+        RuleOrderIn: {
+            /** Rule Ids */
+            rule_ids: number[];
+        };
         /** LabTestOut */
         LabTestOut: {
             /** Id */
@@ -2904,6 +3384,23 @@ export interface components {
             /** Price */
             price: string | null;
             /** Is Active */
+            is_active: boolean;
+        };
+        /** CatalogueItemIn */
+        CatalogueItemIn: {
+            /** Name */
+            name: string;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+            /** Price */
+            price?: number | string | null;
+            /**
+             * Is Active
+             * @default true
+             */
             is_active: boolean;
         };
         /** ProcedureOut */
@@ -3465,6 +3962,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    config_api_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
     accounts_api_me: {
         parameters: {
             query?: never;
@@ -3801,6 +4327,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffOut"][];
+                };
+            };
+        };
+    };
+    clinics_api_queue_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueSettingsIO"];
+                };
+            };
+        };
+    };
+    clinics_api_set_queue_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueSettingsIO"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueSettingsIO"];
+                };
+            };
+        };
+    };
+    clinics_api_fields_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraFieldSettings"];
+                };
+            };
+        };
+    };
+    clinics_api_set_fields_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtraFieldSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtraFieldSettings"];
+                };
+            };
+        };
+    };
+    clinics_api_lists_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSettings"];
+                };
+            };
+        };
+    };
+    clinics_api_set_lists_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSettings"];
+                };
+            };
+        };
+    };
+    clinics_api_medicine_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSettingsIO"];
+                };
+            };
+        };
+    };
+    clinics_api_set_medicine_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicineSettingsIO"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicineSettingsIO"];
                 };
             };
         };
@@ -4532,6 +5234,30 @@ export interface operations {
             };
         };
     };
+    medicines_api_add_drug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrugIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugDetailOut"];
+                };
+            };
+        };
+    };
     medicines_api_get_drug: {
         parameters: {
             query?: never;
@@ -4542,6 +5268,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugDetailOut"];
+                };
+            };
+        };
+    };
+    medicines_api_change_drug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrugIn"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -4606,6 +5358,104 @@ export interface operations {
             };
         };
     };
+    medicines_api_add_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSavedOut"];
+                };
+            };
+        };
+    };
+    medicines_api_change_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSavedOut"];
+                };
+            };
+        };
+    };
+    medicines_api_delete_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    medicines_api_order_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drug_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleOrderIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugDetailOut"];
+                };
+            };
+        };
+    };
     catalogue_api_list_tests: {
         parameters: {
             query?: {
@@ -4628,6 +5478,30 @@ export interface operations {
             };
         };
     };
+    catalogue_api_add_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueItemIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTestOut"];
+                };
+            };
+        };
+    };
     catalogue_api_list_procedures: {
         parameters: {
             query?: {
@@ -4646,6 +5520,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProcedureOut"][];
+                };
+            };
+        };
+    };
+    catalogue_api_add_procedure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueItemIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedureOut"];
+                };
+            };
+        };
+    };
+    catalogue_api_change_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueItemIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabTestOut"];
+                };
+            };
+        };
+    };
+    catalogue_api_change_procedure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogueItemIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedureOut"];
                 };
             };
         };

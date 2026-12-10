@@ -36,3 +36,22 @@ def rules_by_drug(drugs: list[Drug], live_only: bool) -> dict[int, list[DoseRule
     for rule in rules:
         found[rule.drug_id].append(rule)
     return found
+
+
+def broken_live_rules(clinic, settings: ClinicSettings) -> list[str]:
+    """The live rules that wouldn't work with these settings, each named with its problem.
+
+    A settings change that empties this list is safe for the dose rules visits use.
+    """
+    from .rules import check_rule
+
+    rules = DoseRule.objects.filter(clinic=clinic, status=DoseRule.Status.LIVE).select_related(
+        "drug"
+    )
+    broken = []
+    for rule in rules.order_by("drug__name", "position", "id"):
+        try:
+            check_rule(rule, settings)
+        except ValueError as exc:
+            broken.append(f"{rule.drug.name}, rule {rule.position} ({exc})")
+    return broken

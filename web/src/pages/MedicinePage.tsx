@@ -1,6 +1,9 @@
-import { AlertTriangle, ArrowLeft } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { DrugDialog } from '@/components/medicines/DrugDialog'
+import { RuleDialog } from '@/components/medicines/RuleDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,13 +12,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { atLeast, useMe } from '@/lib/auth'
+import { formatMoney } from '@/lib/format'
 import {
   type DrugDetail,
   ingredientsText,
   type Rule,
   type SamplePatient,
   sampleAge,
+  useDeleteRule,
   useDrug,
+  useOrderRules,
   useSetRuleStatus,
   useTryRules,
 } from '@/lib/medicines'
@@ -30,20 +36,22 @@ export function MedicinePage() {
 
   if (drug.error) return <p className="text-destructive">{drug.error.message}</p>
   if (!drug.data || !form.data || !me) return <p className="text-muted-foreground">Loading…</p>
+  const isDoctor = atLeast(me.role, 'doctor')
 
   return (
     <div className="grid gap-6">
       <Link to="/medicines" className="flex items-center gap-1 text-sm text-muted-foreground">
         <ArrowLeft className="size-4" /> Medicines
       </Link>
-      <Header drug={drug.data} />
-      <Rules drug={drug.data} canMakeLive={atLeast(me.role, 'doctor')} />
+      <Header drug={drug.data} canEdit={isDoctor} />
+      <Rules drug={drug.data} form={form.data} canEdit={isDoctor} />
       <TryRules drug={drug.data} form={form.data} />
     </div>
   )
 }
 
-function Header({ drug }: { drug: DrugDetail }) {
+function Header({ drug, canEdit }: { drug: DrugDetail; canEdit: boolean }) {
+  const [editing, setEditing] = useState(false)
   const usual = [drug.dose, drug.frequency, drug.timing, drug.duration].filter(Boolean)
   const strength = drug.mg_per_unit && `${drug.mg_per_unit} mg per ${drug.dose_unit || 'unit'}`
   return (
@@ -51,6 +59,11 @@ function Header({ drug }: { drug: DrugDetail }) {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-semibold">{drug.name}</h1>
         {!drug.is_active && <Badge variant="secondary">Turned off</Badge>}
+        {canEdit && (
+          <Button variant="outline" size="sm" className="ml-auto" onClick={() => setEditing(true)}>
+            <Pencil /> Change
+          </Button>
+        )}
       </div>
       <p className="text-muted-foreground">
         {[drug.form_label, ingredientsText(drug), strength].filter(Boolean).join(' · ')}
@@ -59,25 +72,42 @@ function Header({ drug }: { drug: DrugDetail }) {
         Usual: {usual.length > 0 ? usual.join(' · ') : 'nothing filled in'}
         {drug.precautions && <span className="text-muted-foreground"> · {drug.precautions}</span>}
       </p>
+      {drug.price !== null && drug.price !== undefined && (
+        <p className="text-sm text-muted-foreground">Charged {formatMoney(drug.price)}</p>
+      )}
       {drug.banned_warning && (
         <p className="flex items-center gap-1 text-sm font-medium text-destructive">
           <AlertTriangle className="size-4 shrink-0" /> {drug.banned_warning}
         </p>
       )}
+      {editing && <DrugDialog drug={drug} onClose={() => setEditing(false)} />}
     </div>
   )
 }
 
-function Rules({ drug, canMakeLive }: { drug: DrugDetail; canMakeLive: boolean }) {
+function Rules({ drug, form, canEdit }: { drug: DrugDetail; form: VisitForm; canEdit: boolean }) {
   const setStatus = useSetRuleStatus()
+  const order = useOrderRules(drug.id)
+  const remove = useDeleteRule()
+  // undefined: no dialog; null: a new rule.
+  const [editing, setEditing] = useState<Rule | null | undefined>(undefined)
+  const [deleting, setDeleting] = useState<Rule | null>(null)
+  const busy = setStatus.isPending || order.isPending || remove.isPending
+
+  function move(index: number, by: -1 | 1) {
+    const ids = drug.rules.map((r) => r.id)
+    ;[ids[index], ids[index + by]] = [ids[index + by], ids[index]]
+    order.mutate(ids)
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Dose rules</CardTitle>
         <CardDescription>
-          Read in order: the first rule that fits the patient gives the dose, a warning, or both,
-          so narrower rules come first. When none fits, the usual dose applies. Visits use live
-          rules only. A rule changed in the admin panel goes back to draft until it is tried again.
+          Read in order: the first rule that fits the patient gives the dose, a warning, or both, so
+          narrower rules come first. When none fits, the usual dose applies. Visits use live rules
+          only. A changed or moved rule goes back to draft until it is tried again.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -86,37 +116,105 @@ function Rules({ drug, canMakeLive }: { drug: DrugDetail; canMakeLive: boolean }
             No rules: visits fill in the usual dose above.
           </p>
         )}
-        {drug.rules.map((rule) => (
+        {drug.rules.map((rule, index) => (
           <div key={rule.id} className="flex flex-wrap items-start gap-3 rounded-lg border p-3">
-            <span className="w-14 text-sm text-muted-foreground">Rule {rule.position}</span>
+            <span className="w-14 text-sm text-muted-foreground">Rule {index + 1}</span>
             <div className="grid min-w-48 flex-1 gap-0.5">
               <p className="text-sm">
                 <span className="font-medium">{rule.when}:</span> {rule.then}
               </p>
               {rule.note && <p className="text-xs text-muted-foreground">{rule.note}</p>}
               {rule.problem && (
-                <p className="text-xs font-medium text-destructive">Can't be used: {rule.problem}</p>
+                <p className="text-xs font-medium text-destructive">
+                  Can't be used: {rule.problem}
+                </p>
               )}
             </div>
             <StatusBadge rule={rule} />
-            {canMakeLive && (
-              <Button
-                size="sm"
-                variant={rule.status === 'live' ? 'outline' : 'default'}
-                disabled={setStatus.isPending || (rule.status === 'draft' && rule.problem !== '')}
-                onClick={() =>
-                  setStatus.mutate({
-                    ruleId: rule.id,
-                    status: rule.status === 'live' ? 'draft' : 'live',
-                  })
-                }
-              >
-                {rule.status === 'live' ? 'Back to draft' : 'Make live'}
-              </Button>
+            {canEdit && (
+              <div className="flex flex-wrap items-center gap-1">
+                <Button
+                  size="sm"
+                  variant={rule.status === 'live' ? 'outline' : 'default'}
+                  disabled={busy || (rule.status === 'draft' && rule.problem !== '')}
+                  onClick={() =>
+                    setStatus.mutate({
+                      ruleId: rule.id,
+                      status: rule.status === 'live' ? 'draft' : 'live',
+                    })
+                  }
+                >
+                  {rule.status === 'live' ? 'Back to draft' : 'Make live'}
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Move rule ${index + 1} up`}
+                  disabled={busy || index === 0}
+                  onClick={() => move(index, -1)}
+                >
+                  <ArrowUp />
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Move rule ${index + 1} down`}
+                  disabled={busy || index === drug.rules.length - 1}
+                  onClick={() => move(index, 1)}
+                >
+                  <ArrowDown />
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Change rule ${index + 1}`}
+                  disabled={busy}
+                  onClick={() => setEditing(rule)}
+                >
+                  <Pencil />
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Delete rule ${index + 1}`}
+                  disabled={busy}
+                  onClick={() => setDeleting(rule)}
+                >
+                  <Trash2 />
+                </Button>
+              </div>
             )}
           </div>
         ))}
+        {canEdit && (
+          <div>
+            <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
+              <Plus /> Add a rule
+            </Button>
+          </div>
+        )}
       </CardContent>
+      {editing !== undefined && (
+        <RuleDialog drug={drug} rule={editing} form={form} onClose={() => setEditing(undefined)} />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this rule?"
+          confirmLabel="Delete"
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+          onClose={() => setDeleting(null)}
+        >
+          <p>
+            {deleting.when}: {deleting.then}.
+          </p>
+          {deleting.status === 'live' && (
+            <p>
+              It is live: visits stop using it straight away. Doses already given stay as written.
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
     </Card>
   )
 }
@@ -167,7 +265,7 @@ function TryRules({ drug, form }: { drug: DrugDetail; form: VisitForm }) {
                   <td className="grid gap-0.5 py-2">
                     {suggestion.rule_position !== null && (
                       <p>
-                        Rule {suggestion.rule_position}
+                        Rule {drug.rules.findIndex((r) => r.id === suggestion.rule_id) + 1}
                         {suggestion.rule_status === 'draft' && ' (draft)'}
                         {suggestion.explanation && `: ${suggestion.explanation}`}
                       </p>

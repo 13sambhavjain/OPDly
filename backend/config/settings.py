@@ -20,6 +20,23 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
+if not DEBUG and SECRET_KEY.startswith("local-development"):
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY is the local one: generate a fresh key.")
+
+# Served over HTTPS behind a proxy that ends TLS (the deployment's Caddy, D-0019).
+# Cookies are then sent over HTTPS only, plain HTTP is redirected, and browsers
+# are told to keep to HTTPS. Off in local development, which is plain HTTP.
+HTTPS = env.bool("DJANGO_HTTPS", default=False)
+if HTTPS:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    # Inside the server, the health check and the extraction service talk to the
+    # backend directly, over plain HTTP. From outside, Caddy redirects to HTTPS
+    # before anything reaches here.
+    SECURE_REDIRECT_EXEMPT = [r"^api/health$", r"^api/assist/service/"]
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = env.int("DJANGO_HSTS_SECONDS", default=60 * 60 * 24 * 365)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -79,6 +96,8 @@ ASGI_APPLICATION = "config.asgi.application"
 
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
+# A connection dropped while idle (a database restart) is noticed before it is used.
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 REDIS_URL = env("REDIS_URL")
 
@@ -158,11 +177,31 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # often share the clinic's Wi-Fi, so this is generous; per-device duplicates
 # are handled separately (queues.services).
 PUBLIC_JOIN_RATE = env("PUBLIC_JOIN_RATE", default="30/10m")
-# Number of proxies in front of the app, so the client IP is read correctly.
-NUM_PROXIES = env.int("NUM_PROXIES", default=0)
+# Number of proxies in front of the app, so the client IP is read correctly: the
+# rate limit then counts the address the last proxy saw, which a client can't
+# forge. Django Ninja reads it under this name.
+NINJA_NUM_PROXIES = env.int("NUM_PROXIES", default=0)
 
+# Warnings and errors, with their tracebacks, go to the console, where the
+# server's log collects them. Without this Django drops errors when DEBUG is off.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        # One line per request is Uvicorn's job; Django logs only what went wrong.
+        "django.request": {"level": "WARNING"},
+        "django.server": {"level": "WARNING"},
+    },
+}
+
+# OPDly sends no email. Anything that tries goes to the console instead, so the
+# deployment check's warning about a development mailer doesn't apply.
 MAILERS = {
     "default": {
         "BACKEND": "django.core.mail.backends.console.EmailBackend",
     },
 }
+SILENCED_SYSTEM_CHECKS = ["mail.E001"]

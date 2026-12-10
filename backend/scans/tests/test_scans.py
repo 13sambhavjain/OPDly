@@ -2,6 +2,7 @@
 changing, deleting, and attaching one to a test as its result."""
 
 import uuid
+from io import StringIO
 
 import pytest
 import requests
@@ -185,3 +186,26 @@ def test_another_clinic_sees_nothing(add_scan, db):
     assert stranger.delete_json(f"/scans/{scan['id']}").status_code == 404
     theirs = make_patient(other, 7)
     assert announce(stranger, theirs, visit_id=None).status_code == 201
+
+
+def test_uploads_abandoned_for_a_day_are_cleaned_up(cloud, add_scan, nurse_client, patient, travel):
+    from datetime import timedelta
+
+    from django.core.management import call_command
+
+    from conftest import OPD_MORNING
+    from scans.models import Scan
+
+    kept = add_scan()
+    abandoned = announce(nurse_client, patient).data
+    requests.put(abandoned["upload_url"], data=PHOTO, headers=abandoned["upload_headers"])
+    started = announce(nurse_client, patient).data
+    assert len(cloud.stored()) == 2
+    travel(OPD_MORNING + timedelta(hours=25))
+    # One started just now is left alone.
+    Scan.objects.filter(pk=started["scan"]["id"]).update(
+        created_at=OPD_MORNING + timedelta(hours=24)
+    )
+    call_command("clean_pending_scans", stdout=StringIO())
+    assert set(Scan.objects.values_list("pk", flat=True)) == {kept["id"], started["scan"]["id"]}
+    assert len(cloud.stored()) == 1

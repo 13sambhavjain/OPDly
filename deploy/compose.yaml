@@ -1,0 +1,84 @@
+# OPDly on its server (D-0019). deploy.sh runs it:
+#
+#   docker compose --env-file instance.env up -d
+#
+# instance.env (written when the server is made, see infra/) names the image
+# registry, the region, the log group and the domain. TAG is the commit being
+# deployed. app.env holds the backend's and the extraction service's settings
+# and secrets, fetched from SSM Parameter Store by deploy.sh at each deploy.
+#
+# PostgreSQL, S3, SQS and DynamoDB are AWS services, outside this file.
+
+name: opdly
+
+x-service: &service
+  restart: unless-stopped
+  # Each container's output goes to CloudWatch Logs, one stream per service.
+  logging:
+    driver: awslogs
+    options:
+      awslogs-region: ${AWS_REGION}
+      awslogs-group: ${LOG_GROUP}
+      tag: "{{.Name}}"
+
+services:
+  web:
+    <<: *service
+    image: ${IMAGES}-web:${TAG}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      # The HTTPS certificate. Kept across deploys: Let's Encrypt limits how
+      # often one domain gets a new one.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    <<: *service
+    image: ${IMAGES}-backend:${TAG}
+    env_file: app.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      WEB_CONCURRENCY: ${BACKEND_WORKERS:-2}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      - redis
+
+  extraction:
+    <<: *service
+    image: ${IMAGES}-extraction:${TAG}
+    env_file: app.env
+    environment:
+      # Straight to the backend inside this server, not through the internet.
+      OPDLY_BACKEND_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  redis:
+    <<: *service
+    image: redis:8-alpine
+    # Live state only (D-0016): nothing saved to disk, and old keys make room.
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+
+volumes:
+  caddy-data:
+  caddy-config:

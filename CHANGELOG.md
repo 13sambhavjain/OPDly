@@ -85,9 +85,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - The log is a DynamoDB table the backend only adds to and reads, keeping entries 3 years. Entries are saved in PostgreSQL with their change and sent once it commits, so none is lost while DynamoDB is away.
   - "History" on the visit screen shows the visit's entries or the patient's whole record. A doctor's Activity screen shows the clinic's log a day at a time, for everyone or one person.
   - moto stands in for DynamoDB locally too; `manage.py cloud_setup` moved to the clinics app and makes the table.
+- Prototype slice 10: settings screens (D-0019, proposed).
+  - The Settings screen has tabs. A doctor changes OPD hours, when token numbers restart, walk-ins outside OPD hours, the status page and whether the QR form asks for a phone; the visit and patient fields, with their types, units, ranges and choices; special conditions with their own fields, symptoms and family history conditions; the sample patients; and the tests and procedures with their prices.
+  - On the Medicines screen a doctor adds and changes medicines, and adds, changes, reorders and deletes their dose rules. A changed or moved live rule goes back to draft, and so do a medicine's per-kg rules when its strength changes.
+  - A change is refused, with the reason, when it would stop a live dose rule working, remove a special condition patients still have, or change the type of a field that already holds values.
+  - Every change goes in the activity log.
+- Hosting on AWS (D-0020, proposed), written but not yet applied:
+  - A `Dockerfile` with three images: the backend, the extraction service, and Caddy serving the web app over HTTPS and passing the API to the backend.
+  - `deploy/`: the server's Docker Compose file, a deploy script and hourly housekeeping.
+  - `infra/`: Terraform for one EC2 server, RDS PostgreSQL with backups, the scans bucket, the extraction queue, the activity table, image registries, settings and secrets in SSM Parameter Store, logs, alarms and a monthly budget.
+  - GitHub Actions: CI on every push, and a deploy started by hand that signs in to AWS without stored keys.
+  - `setup_clinic` makes a clinic and its first doctor's login on a new server; `clean_pending_scans` deletes uploads abandoned for a day; `/api/health` says whether the backend reaches its database.
+  - A deployment guide, `docs/deployment.md`.
+- A web app manifest and an OPDly icon, so phones offer to install it.
 
 ### Changed
 - The backend runs on Uvicorn, for its live updates. `runserver` still works, without them.
 - The QR form lets patients through when Redis is away, rather than failing because it can't count its rate limit.
 - The QR form, editing claims and new visit rows work on a page that isn't secure (plain `http://` by the computer's address, as when a phone on the Wi-Fi opens the development server). They used `crypto.randomUUID`, which such pages don't have.
+- Medicines, dose rules, tests and procedures are changed in the app instead of the admin panel, which now only holds staff logins.
+- Production settings: with `DJANGO_HTTPS` on, cookies are sent over HTTPS only, plain HTTP is redirected and browsers are told to keep to HTTPS. Errors are logged to the console. The backend refuses to start without `DJANGO_DEBUG` if its secret key is the local one. The interactive API docs are served only in development.
+- `seed_demo` runs only with `DJANGO_DEBUG` on.
 - Deleting a special condition or a family history entry now deletes it for good, after a confirmation, and from past visits too (D-0011). A condition that is over is marked ended instead. Entries that were marked removed before are deleted.
+
+### Fixed
+- The QR form's rate limit now counts the address the proxy saw: `NUM_PROXIES` was read under a name Django Ninja doesn't use.

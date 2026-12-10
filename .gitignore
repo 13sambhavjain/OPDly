@@ -25,8 +25,13 @@ dist/
 .terraform/
 *.tfstate
 *.tfstate.*
+infra/terraform.tfvars
+infra/backend.hcl
 
 # OS and editors
 .DS_Store
 .idea/
 .vscode/
+
+# Collected static files (the web image collects its own)
+backend/staticfiles/

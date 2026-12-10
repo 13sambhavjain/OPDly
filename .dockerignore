@@ -1,0 +1,16 @@
+# Only what the images need goes to the Docker build.
+**/.git
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.DS_Store
+.claude
+.env
+.env.*
+env
+docs
+infra
+web/dist
+backend/staticfiles
+*.md

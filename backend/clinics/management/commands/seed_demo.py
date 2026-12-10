@@ -12,6 +12,7 @@ import uuid
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -100,6 +101,12 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, reset: bool, **options):
+        # Its logins share a password written in this file, and one is a superuser.
+        if not settings.DEBUG:
+            raise CommandError(
+                "seed_demo makes logins with a published password, one of them a superuser, so it "
+                "only runs with DJANGO_DEBUG on. On a server, use setup_clinic."
+            )
         existing = Clinic.objects.filter(slug=DEMO_SLUG).first()
         if existing and not reset:
             raise CommandError("The demo clinic already exists. Use --reset to recreate it.")

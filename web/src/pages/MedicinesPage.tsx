@@ -1,11 +1,14 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { DrugDialog } from '@/components/medicines/DrugDialog'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { atLeast, useMe } from '@/lib/auth'
 import { ingredientsText, useDrugs } from '@/lib/medicines'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +16,11 @@ import { cn } from '@/lib/utils'
 export function MedicinesPage() {
   const [search, setSearch] = useState('')
   const [showOff, setShowOff] = useState(false)
+  const [adding, setAdding] = useState(false)
   const drugs = useDrugs(showOff)
+  const { data: me } = useMe()
+  const navigate = useNavigate()
+  const isDoctor = me ? atLeast(me.role, 'doctor') : false
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean)
   const shown = (drugs.data ?? []).filter((drug) => {
@@ -23,14 +30,28 @@ export function MedicinesPage() {
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Medicines</h1>
-        <p className="text-sm text-muted-foreground">
-          The clinic's list. Picking one in a visit fills in its dose from its live rules, or its
-          usual dose. For now, medicines and rules are added and changed in the admin panel; a
-          doctor tries each rule here and makes it live.
-        </p>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-64 flex-1">
+          <h1 className="text-2xl font-semibold">Medicines</h1>
+          <p className="text-sm text-muted-foreground">
+            The clinic's list. Picking one in a visit fills in its dose from its live rules, or its
+            usual dose. A doctor adds and changes medicines and their rules, tries each rule on the
+            sample patients, and makes it live.
+          </p>
+        </div>
+        {isDoctor && (
+          <Button onClick={() => setAdding(true)}>
+            <Plus /> Add a medicine
+          </Button>
+        )}
       </div>
+      {adding && (
+        <DrugDialog
+          drug={null}
+          onClose={() => setAdding(false)}
+          onSaved={(saved) => navigate(`/medicines/${saved.id}`)}
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-4">
         <Input
@@ -54,7 +75,7 @@ export function MedicinesPage() {
         <p className="text-muted-foreground">Loading…</p>
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground">
-          {search ? 'No medicine matches.' : 'No medicines yet. Add them in the admin panel.'}
+          {search ? 'No medicine matches.' : 'No medicines yet.'}
         </p>
       ) : (
         <Card className="gap-0 divide-y py-0">

@@ -83,6 +83,8 @@ The demo clinic also gets the starter lists: medicines (with usual instructions 
 cd backend && python manage.py load_starter_lists <clinic-slug>
 ```
 
+`seed_demo` runs only with `DJANGO_DEBUG=true`: its logins share a password written in the code, and one is a superuser. A real clinic is made with `setup_clinic` ([deployment](deployment.md)).
+
 Never load real patient data into a development database.
 
 ## Tests and checks
@@ -93,6 +95,7 @@ ruff check backend extraction && ruff format --check backend extraction
 cd web && npm run build     # type check and production build
 cd web && npm run lint
 ```
+CI runs these on every push, and also Django's deployment checks, `terraform validate` and the image builds, which need Docker and Terraform and so aren't part of local development ([D-0007](decisions/0007-local-dev-environment.md)).
 The backend tests call the API over HTTP, the way the web app does, rather than calling functions inside a module. A module can be rewritten from scratch and checked against the same tests. The tests in `backend/live` use the real Redis, each under a prefix of its own, so a running development server doesn't disturb them. Tests that need S3, SQS or DynamoDB use moto inside the test process (the `cloud` fixture), never the moto server, and play the extraction service through its endpoints. Without the `cloud` fixture, activity log entries stay in PostgreSQL, where the endpoints still read them; the `committed` fixture runs what waits for a request's commit, such as sending them.
 
 ## API types
@@ -107,7 +110,7 @@ This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit bot
 | Path | Contents |
 |---|---|
 | `backend/config` | Django settings, URLs, and the API entry point (`api.py`) |
-| `backend/clinics` | Clinic, place hierarchy, clinic settings and their defaults, clinic-defined fields and lists (`fields.py` checks values), the demo seed command, and `cloud_setup` for the local bucket, queue and table |
+| `backend/clinics` | Clinic, place hierarchy, clinic settings and their defaults (`settings_schema.py`), the endpoints that change them, clinic-defined fields and lists (`fields.py` checks values), `setup_clinic` for a new server, the demo seed command, and `cloud_setup` for the local bucket, queue and table |
 | `backend/accounts` | Staff logins, roles, who may call which endpoint |
 | `backend/patients` | Patient records, patient IDs, search and match suggestions, special conditions, family history |
 | `backend/queues` | Queues, the day's join code, tokens, the public form and status page |
@@ -119,15 +122,19 @@ This writes `web/src/api/openapi.json` and `web/src/api/schema.d.ts`. Commit bot
 | `backend/handoffs` | Patients and sections passed to the nurses or one person, and the task list built from a visit's rows |
 | `backend/printing` | Printed visits: what goes on the patient's copy, the full record and the receipt (`services.py`), the A4 page (`templates/printing`), and the PDF (`pdf.py`, WeasyPrint) |
 | `backend/live` | Live updates: publishing events (`events.py`), the streams screens listen on (`streams.py`), and who is editing which section of a visit (`editing.py`) |
-| `backend/scans` | Scans on a patient's record: the file in S3 (`storage.py`), and what was read from each and its confirmation |
+| `backend/scans` | Scans on a patient's record: the file in S3 (`storage.py`), what was read from each and its confirmation, and `clean_pending_scans` for abandoned uploads |
 | `backend/assist` | Jobs for the extraction service: fill from text, reading a scan, the queue (`queue.py`), the shape every suggestion must have (`suggestions.py`), and the service's own endpoints |
 | `backend/activity` | The activity log: adding an entry with each change (`log.py`), the outbox it waits in, the DynamoDB table (`store.py`), entries in words for the screens (`words.py`), and `send_activity` |
 | `backend/config/aws.py` | The S3, SQS and DynamoDB clients, pointed at moto locally |
 | `extraction/opdly_extraction` | The extraction service: the queue worker (`worker.py`), its health check (`main.py`), getting text out of a file (`reading.py`), the providers (`providers/`), and the pattern reader behind "rules" (`parsing.py`) |
 | `web/src/pages` | One file per screen |
-| `web/src/components` | Shared pieces; `components/visit` holds the visit screen's parts, `components/ui` the shadcn/ui components |
+| `web/src/components` | Shared pieces; `components/visit` holds the visit screen's parts, `components/settings` the Settings screen's tabs, `components/medicines` the medicine and dose rule forms, `components/ui` the shadcn/ui components |
 | `web/src/lib` | Login, queue and visit data (including saving as the doctor types), live updates and who is editing, bills, hand-offs and tasks, printing, scans and fill from text, the activity log, text in Hindi and English, formatting |
 | `web/src/api` | The API client and the generated types |
+| `Dockerfile` | The three server images: `backend`, `extraction`, and `web` (Caddy with the built web app) |
+| `deploy` | What runs on the server: `compose.yaml`, the `Caddyfile`, `deploy.sh` and `housekeeping.sh` ([deployment](deployment.md)) |
+| `infra` | Terraform for AWS ([D-0020](decisions/0020-hosting.md)) |
+| `.github/workflows` | CI on every push, and the deploy, started by hand |
 
 In each backend app, `models.py` holds the tables, `services.py` the rules, `schemas.py` the request and response shapes, `api.py` the endpoints, and `tests/` the tests. Small apps keep their shapes in `api.py`.
 

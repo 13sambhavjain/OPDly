@@ -1,5 +1,7 @@
+from django.conf import settings
+from django.db import connection
 from django.http import HttpRequest
-from ninja import NinjaAPI
+from ninja import NinjaAPI, Schema, Status
 
 from accounts.api import router as auth_router
 from activity.api import router as activity_router
@@ -21,7 +23,14 @@ from queues.services import QueueError
 from scans.api import router as scans_router
 from visits.api import router as visits_router
 
-api = NinjaAPI(title="OPDly API", version="0.1.0")
+# The interactive docs at /api/docs only in development. The web app's types come
+# from the schema by a command (npm run api:types), which doesn't need them.
+api = NinjaAPI(
+    title="OPDly API",
+    version="0.1.0",
+    docs_url="/docs" if settings.DEBUG else None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
+)
 
 api.add_router("/auth", auth_router)
 api.add_router("/clinic", clinic_router)
@@ -41,6 +50,33 @@ api.add_router("/assist", assist_router)
 api.add_router("/activity", activity_router)
 # The extraction service's own endpoints (D-0017). No staff login reaches them.
 api.add_router("/assist/service", service_router)
+
+
+class HealthOut(Schema):
+    database: bool
+    # Live updates and rate limits. The app works without it, more slowly (D-0016).
+    redis: bool
+
+
+@api.get("/health", response={200: HealthOut, 503: HealthOut}, tags=["health"])
+def health(request: HttpRequest):
+    """Whether this server can answer: 503 when it can't reach the database.
+
+    For the proxy in front and for deploys, which wait for it. No login.
+    """
+    from live.events import client
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+        database = True
+    except Exception:
+        database = False
+    try:
+        redis = bool(client().ping())
+    except Exception:
+        redis = False
+    return Status(200 if database else 503, HealthOut(database=database, redis=redis))
 
 
 @api.exception_handler(QueueError)

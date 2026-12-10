@@ -9,7 +9,7 @@ flowchart LR
     N[Nurse phone<br/>installed web app]
     D[Doctor laptop/tablet<br/>installed web app]
   end
-  CF[CloudFront<br/>static web app]
+  CF[Caddy<br/>HTTPS, web app, proxy]
   API[Django + Ninja<br/>main backend]
   PG[(PostgreSQL<br/>clinical data)]
   R[(Redis<br/>live state)]
@@ -18,8 +18,8 @@ flowchart LR
   Q[[SQS<br/>jobs]]
   X[FastAPI<br/>extraction service]
 
-  P & N & D --> CF
-  P & N & D -->|REST + live events| API
+  P & N & D -->|HTTPS| CF
+  CF -->|REST + live events| API
   P & D -->|upload with a signed link| S3
   API --> PG
   API --> R
@@ -31,8 +31,9 @@ flowchart LR
 ```
 
 ## Components
-- **Web app:** React + TypeScript, served as static files and installable as an app. One codebase covers all three roles. Screens are shown according to the user's role.
-- **Main backend (Django + Ninja):** the REST API, login and roles, the admin panel for back-office lists, prescription PDFs (WeasyPrint), and live queue events (server-sent events).
+- **Caddy:** the front door on the server. It holds the HTTPS certificate, serves the web app's files, and passes the API and the admin panel to the backend without buffering, so the browser sees one origin ([D-0020](decisions/0020-hosting.md)). In development the Vite server does this job.
+- **Web app:** React + TypeScript, served as static files and installable as an app. One codebase covers all three roles. Screens are shown according to the user's role. The doctor changes the clinic's settings, lists and rules on its Settings and Medicines screens ([D-0019](decisions/0019-settings-screens.md)).
+- **Main backend (Django + Ninja):** the REST API, login and roles, the admin panel for staff logins, prescription PDFs (WeasyPrint), and live queue events (server-sent events).
   - **Login:** Django sessions in a cookie, with a CSRF token on every write. Sessions last 90 days from last use ([D-0003](decisions/0003-login-v1.md)). "Log out other devices" ends every other session of that user.
   - **Server:** Uvicorn, an ASGI server, because a stream stays open for minutes.
   - **Live updates:** each write publishes a short event through Redis when it commits. Open screens hear it on a stream and refetch through the API, so an event carries no patient data. Screens also check every 60 seconds for what no event announces, and as often as they used to (every 5 to 10 seconds) when they have no stream ([D-0016](decisions/0016-live-updates.md)).
@@ -62,5 +63,5 @@ flowchart LR
 
 ## Environments
 - **Local:** native processes from the contained `./env` folder: PostgreSQL, Redis, the backend and the extraction service, with moto standing in for S3, SQS and DynamoDB ([D-0007](decisions/0007-local-dev-environment.md), [development](development.md)).
-- **CI:** GitHub Actions runs linters, type checks, pytest against PostgreSQL, and Playwright, then builds the images.
-- **Cloud:** AWS Mumbai (ap-south-1), defined in Terraform. The hosting shape is decided at the first deployment ([roadmap](roadmap.md)).
+- **CI:** GitHub Actions runs the linters, the migrations and deployment checks, pytest against PostgreSQL and Redis, the web app's type check and build, `terraform validate`, and builds the three images (`.github/workflows/ci.yml`). Browser tests (Playwright) aren't written yet.
+- **Cloud:** AWS Mumbai (ap-south-1), defined in Terraform (`infra/`): one EC2 server running Caddy, the backend, the extraction service and Redis in Docker; RDS PostgreSQL; and S3, SQS and DynamoDB. Settings and secrets are in SSM Parameter Store, logs in CloudWatch. A deploy is started by hand in GitHub Actions and runs on the server through SSM ([D-0020](decisions/0020-hosting.md), [deployment](deployment.md)).

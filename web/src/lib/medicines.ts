@@ -16,7 +16,9 @@ export function useDrugs(includeInactive = false) {
     queryKey: ['drugs', { includeInactive }],
     queryFn: () =>
       unwrap(
-        api.GET('/api/medicines/drugs', { params: { query: { include_inactive: includeInactive } } }),
+        api.GET('/api/medicines/drugs', {
+          params: { query: { include_inactive: includeInactive } },
+        }),
       ),
     staleTime: 60_000,
   })
@@ -101,4 +103,77 @@ export function sampleAge(sample: SamplePatient): string {
   const months = sample.age_months ?? 0
   if (sample.age_years === 0) return `${months} months`
   return months ? `${sample.age_years} y ${months} m` : `${sample.age_years} y`
+}
+
+export type DrugIn = Schemas['DrugIn']
+export type RuleIn = Schemas['RuleIn']
+export type RuleCondition = Schemas['RuleCondition']
+
+/** Add a medicine (`id` null) or change one. Doctors only (slice 10). */
+export function useSaveDrug() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number | null; body: DrugIn }) =>
+      unwrap(
+        id === null
+          ? api.POST('/api/medicines/drugs', { body })
+          : api.PUT('/api/medicines/drugs/{drug_id}', { params: { path: { drug_id: id } }, body }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['drugs'] }),
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+/** Add a rule to a medicine (`ruleId` null) or change one. A changed live rule goes back to draft. */
+export function useSaveRule(drugId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ ruleId, body }: { ruleId: number | null; body: RuleIn }) =>
+      unwrap(
+        ruleId === null
+          ? api.POST('/api/medicines/drugs/{drug_id}/rules', {
+              params: { path: { drug_id: drugId } },
+              body,
+            })
+          : api.PUT('/api/medicines/rules/{rule_id}', {
+              params: { path: { rule_id: ruleId } },
+              body,
+            }),
+      ),
+    onSuccess: (rule) => {
+      queryClient.invalidateQueries({ queryKey: ['drugs'] })
+      toast.success(
+        rule.back_to_draft ? 'Saved. The rule is back in draft: try it again.' : 'Saved',
+      )
+    },
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+export function useDeleteRule() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ruleId: number) =>
+      unwrap(
+        api.DELETE('/api/medicines/rules/{rule_id}', { params: { path: { rule_id: ruleId } } }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['drugs'] }),
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+/** Put a medicine's rules in a new order. Live rules that move go back to draft. */
+export function useOrderRules(drugId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ruleIds: number[]) =>
+      unwrap(
+        api.PUT('/api/medicines/drugs/{drug_id}/rule-order', {
+          params: { path: { drug_id: drugId } },
+          body: { rule_ids: ruleIds },
+        }),
+      ),
+    onSuccess: (drug) => queryClient.setQueryData(['drugs', drugId], drug),
+    onError: (error) => toast.error(error.message),
+  })
 }

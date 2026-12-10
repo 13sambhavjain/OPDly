@@ -1,0 +1,57 @@
+#!/bin/bash
+# Runs once, when the server is first made: Docker, Docker Compose, some swap,
+# the folder deploys go to, and the hourly housekeeping. The app itself arrives
+# with the first deploy (docs/deployment.md).
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+
+mkdir -p /usr/libexec/docker/cli-plugins
+curl -fsSL -o /tmp/docker-compose "${compose_url}"
+curl -fsSL -o /tmp/docker-compose.sha256 "${compose_url}.sha256"
+echo "$(cut -d ' ' -f 1 /tmp/docker-compose.sha256)  /tmp/docker-compose" | sha256sum -c -
+install -m 0755 /tmp/docker-compose /usr/libexec/docker/cli-plugins/docker-compose
+rm /tmp/docker-compose /tmp/docker-compose.sha256
+
+# 2 GB of swap, so a burst of PDF printing doesn't run the server out of memory.
+if [ ! -f /swapfile ]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=2048
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+mkdir -p /opt/opdly
+chmod 700 /opt/opdly
+cat > /opt/opdly/instance.env <<'ENV'
+${instance_env}
+ENV
+
+cat > /etc/systemd/system/opdly-housekeeping.service <<'UNIT'
+[Unit]
+Description=OPDly housekeeping: abandoned uploads, waiting activity log entries
+After=docker.service
+
+[Service]
+Type=oneshot
+# Nothing to do before the first deploy brings the script.
+ExecStart=/bin/sh -c 'test ! -f /opt/opdly/housekeeping.sh || exec /bin/sh /opt/opdly/housekeeping.sh'
+UNIT
+
+cat > /etc/systemd/system/opdly-housekeeping.timer <<'UNIT'
+[Unit]
+Description=Run OPDly housekeeping every hour
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now opdly-housekeeping.timer

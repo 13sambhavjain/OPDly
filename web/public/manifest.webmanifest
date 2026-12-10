@@ -1,0 +1,11 @@
+{
+  "name": "OPDly",
+  "short_name": "OPDly",
+  "description": "The clinic's queue, visits and nurse tasks",
+  "start_url": "/queue",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

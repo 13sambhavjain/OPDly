@@ -1,0 +1,61 @@
+# OPDly's front door on the server (D-0019): HTTPS with a certificate from
+# Let's Encrypt, the web app's files, and the API and admin panel passed to the
+# backend. Everything is one origin, so the login and CSRF cookies work as they
+# do in development behind the Vite server.
+#
+# SITE_ADDRESS is the clinic's domain, e.g. opd.example.in. Caddy gets and
+# renews its certificate by itself, once the domain points at this server.
+{
+	email {$ACME_EMAIL}
+	# Caddy's own admin endpoint isn't needed on the server.
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	# Plain HTTP is redirected to HTTPS by Caddy before it gets here.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	# The API, its live-update streams and the admin panel. Responses are passed
+	# on as they come (flush_interval -1), so a stream's events aren't held back
+	# (D-0016). The client's address goes in X-Forwarded-For, which the backend
+	# reads for the QR form's rate limit (NUM_PROXIES=1).
+	@backend path /api /api/* /admin /admin/*
+	handle @backend {
+		request_body {
+			# A scan goes straight to S3, never through here (D-0017).
+			max_size 2MB
+		}
+		reverse_proxy backend:8000 {
+			flush_interval -1
+		}
+	}
+
+	# The admin panel's CSS and scripts, collected into the image.
+	handle_path /static/* {
+		root * /srv/static
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	# The web app. Built files carry a hash in their names, so they can be kept
+	# for a year; index.html is checked each time, so a deploy reaches everyone.
+	handle {
+		root * /srv/web
+		encode zstd gzip
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@other not path /assets/*
+		header @other Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	# No access log here: it would keep every patient's IP address. Uvicorn logs
+	# each API request without one, and Caddy still logs its own errors.
+}

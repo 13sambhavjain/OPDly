@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+domain_name = "opd.example.in"
+acme_email  = "you@example.com"
+alert_email = "you@example.com"

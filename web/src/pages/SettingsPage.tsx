@@ -1,13 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { api, type Schemas, unwrap } from '@/api/client'
+import { CatalogueCard } from '@/components/settings/CatalogueCard'
+import { FieldsCard } from '@/components/settings/FieldsCard'
+import { ListsCard } from '@/components/settings/ListsCard'
+import { MedicineSettingsCard } from '@/components/settings/MedicineSettingsCard'
+import { QueueSettingsCard } from '@/components/settings/QueueSettingsCard'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useAssistSettings, useSaveAssistSettings } from '@/lib/assist'
 import { atLeast, useMe } from '@/lib/auth'
@@ -30,14 +37,30 @@ const CHOICES: { value: RoleName; label: string }[] = [
   { value: 'doctor', label: 'Doctors only' },
 ]
 
+const TABS = [
+  ['clinic', 'Clinic'],
+  ['queue', 'Queue'],
+  ['fields', 'Fields'],
+  ['lists', 'Lists'],
+  ['catalogue', 'Tests and procedures'],
+  ['medicines', 'Medicines'],
+] as const
+type Tab = (typeof TABS)[number][0]
+
 /**
- * Clinic settings. For now, who may do what (D-0008, D-0010), billing
- * (requirements §7) and printing (§8). Everyone can see them; only a doctor
- * can change them. A doctor also fills in their own details for prescriptions.
- * The other settings move here in slice 10.
+ * Everything the clinic decides (D-0001): who may do what (D-0008, D-0010),
+ * billing (requirements §7), printing (§8), automatic help, the queue, fields,
+ * lists, tests and procedures, and the sample patients dose rules are tried on.
+ * Everyone can see them; only a doctor can change them. A doctor also fills in
+ * their own details for prescriptions. Staff logins stay in the admin panel.
  */
 export function SettingsPage() {
   const { data: me } = useMe()
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = TABS.some(([value]) => value === params.get('tab'))
+    ? (params.get('tab') as Tab)
+    : 'clinic'
+
   const queryClient = useQueryClient()
   const permissions = useQuery({
     queryKey: ['permissions'],
@@ -61,54 +84,89 @@ export function SettingsPage() {
 
   return (
     <div className="grid max-w-3xl gap-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Who may do what</CardTitle>
-          <CardDescription>
-            {canChange
-              ? 'Changes apply straight away, for everyone in the clinic.'
-              : 'Only a doctor can change these.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-1 divide-y">
-          {permissions.data.map((permission) => (
-            <div
-              key={permission.action}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
-            >
-              <div className="min-w-56 flex-1">
-                <p className="text-sm font-medium">{permission.label}</p>
-                {permission.lowest_role !== permission.default && (
-                  <p className="text-xs text-muted-foreground">
-                    Changed from the default (
-                    {CHOICES.find((c) => c.value === permission.default)?.label.toLowerCase()})
-                  </p>
-                )}
-              </div>
-              <NativeSelect
-                aria-label={permission.label}
-                className="w-48"
-                disabled={!canChange || save.isPending}
-                value={permission.lowest_role}
-                onChange={(e) =>
-                  save.mutate({ [permission.action]: e.target.value as RoleName })
-                }
-              >
-                {CHOICES.map((choice) => (
-                  <option key={choice.value} value={choice.value}>
-                    {choice.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
+      <div>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="text-sm text-muted-foreground">
+          {canChange
+            ? 'Changes apply straight away, for everyone in the clinic.'
+            : 'Only a doctor can change these.'}
+        </p>
+      </div>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setParams({ tab: value as Tab }, { replace: true })}
+      >
+        <TabsList className="flex-wrap">
+          {TABS.map(([value, label]) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
           ))}
-        </CardContent>
-      </Card>
-      <BillingCard canChange={canChange} />
-      <PrintingCard canChange={canChange} />
-      <AssistCard canChange={canChange} />
-      {canChange && <PrintDetailsCard />}
+        </TabsList>
+        <TabsContent value="clinic" className="grid gap-6 pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Who may do what</CardTitle>
+              <CardDescription>
+                Finishing a visit and changing settings are always a doctor's.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-1 divide-y">
+              {permissions.data.map((permission) => (
+                <div
+                  key={permission.action}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-56 flex-1">
+                    <p className="text-sm font-medium">{permission.label}</p>
+                    {permission.lowest_role !== permission.default && (
+                      <p className="text-xs text-muted-foreground">
+                        Changed from the default (
+                        {CHOICES.find((c) => c.value === permission.default)?.label.toLowerCase()})
+                      </p>
+                    )}
+                  </div>
+                  <NativeSelect
+                    aria-label={permission.label}
+                    className="w-48"
+                    disabled={!canChange || save.isPending}
+                    value={permission.lowest_role}
+                    onChange={(e) =>
+                      save.mutate({ [permission.action]: e.target.value as RoleName })
+                    }
+                  >
+                    {CHOICES.map((choice) => (
+                      <option key={choice.value} value={choice.value}>
+                        {choice.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          <BillingCard canChange={canChange} />
+          <PrintingCard canChange={canChange} />
+          <AssistCard canChange={canChange} />
+          {canChange && <PrintDetailsCard />}
+        </TabsContent>
+        <TabsContent value="queue" className="grid gap-6 pt-4">
+          <QueueSettingsCard canChange={canChange} />
+        </TabsContent>
+        <TabsContent value="fields" className="pt-4">
+          <FieldsCard canChange={canChange} />
+        </TabsContent>
+        <TabsContent value="lists" className="pt-4">
+          <ListsCard canChange={canChange} />
+        </TabsContent>
+        <TabsContent value="catalogue" className="grid gap-6 pt-4">
+          <CatalogueCard kind="test" canChange={canChange} />
+          <CatalogueCard kind="procedure" canChange={canChange} />
+        </TabsContent>
+        <TabsContent value="medicines" className="pt-4">
+          <MedicineSettingsCard canChange={canChange} />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
@@ -218,7 +276,7 @@ function BillingForm({ current, canChange }: { current: BillingSettings; canChan
             <Label htmlFor="consultation-fee">Consultation fee</Label>
             <p className="text-xs text-muted-foreground">
               {current.fee_hidden
-                ? 'Hidden, because nurses here don\'t see costs.'
+                ? "Hidden, because nurses here don't see costs."
                 : current.consultation_fee === null
                   ? 'None. Leave it empty to charge no fee.'
                   : `Added to every bill: ${formatMoney(current.consultation_fee)}.`}

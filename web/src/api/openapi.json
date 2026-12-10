@@ -6,6 +6,39 @@
     "description": ""
   },
   "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "config_api_health",
+        "summary": "Health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Whether this server can answer: 503 when it can't reach the database.\n\nFor the proxy in front and for deploys, which wait for it. No login.",
+        "tags": [
+          "health"
+        ]
+      }
+    },
     "/api/auth/me": {
       "get": {
         "operationId": "accounts_api_me",
@@ -493,6 +526,260 @@
         "tags": [
           "clinic"
         ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clinic/queue": {
+      "get": {
+        "operationId": "clinics_api_queue_settings",
+        "summary": "Queue Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueSettingsIO"
+                }
+              }
+            }
+          }
+        },
+        "description": "OPD hours, when token numbers restart, and what the patient form asks.",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_queue_settings",
+        "summary": "Set Queue Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueSettingsIO"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueSettingsIO"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clinic/fields": {
+      "get": {
+        "operationId": "clinics_api_fields_settings",
+        "summary": "Fields Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraFieldSettings"
+                }
+              }
+            }
+          }
+        },
+        "description": "The clinic's own fields on the patient's record and at each visit (D-0001).",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_fields_settings",
+        "summary": "Set Fields Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraFieldSettings"
+                }
+              }
+            }
+          }
+        },
+        "description": "Replace the clinic's fields. A removed field's values stay where they are.",
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtraFieldSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clinic/lists": {
+      "get": {
+        "operationId": "clinics_api_lists_settings",
+        "summary": "Lists Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSettings"
+                }
+              }
+            }
+          }
+        },
+        "description": "Special conditions, symptoms and family-history conditions the visit screen offers.",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_lists_settings",
+        "summary": "Set Lists Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSettings"
+                }
+              }
+            }
+          }
+        },
+        "description": "Replace the lists. A condition patients still have stays on the list.",
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clinic/medicines": {
+      "get": {
+        "operationId": "clinics_api_medicine_settings",
+        "summary": "Medicine Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicineSettingsIO"
+                }
+              }
+            }
+          }
+        },
+        "description": "The banned-combination warning, and the sample patients rules are tried on.",
+        "tags": [
+          "clinic"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "clinics_api_set_medicine_settings",
+        "summary": "Set Medicine Settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicineSettingsIO"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "clinic"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MedicineSettingsIO"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -1839,6 +2126,42 @@
             "RoleAuth": []
           }
         ]
+      },
+      "post": {
+        "operationId": "medicines_api_add_drug",
+        "summary": "Add Drug",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrugDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Add a medicine to the clinic's list.",
+        "tags": [
+          "medicines"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrugIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
       }
     },
     "/api/medicines/drugs/{drug_id}": {
@@ -1872,6 +2195,52 @@
         "tags": [
           "medicines"
         ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "medicines_api_change_drug",
+        "summary": "Change Drug",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "drug_id",
+            "schema": {
+              "title": "Drug Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrugDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change a medicine, or turn it off. Visits that used it keep what they wrote.\n\nA change to its strength puts its live per-kg rules back to draft.",
+        "tags": [
+          "medicines"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrugIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -1979,6 +2348,179 @@
         ]
       }
     },
+    "/api/medicines/drugs/{drug_id}/rules": {
+      "post": {
+        "operationId": "medicines_api_add_rule",
+        "summary": "Add Rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "drug_id",
+            "schema": {
+              "title": "Drug Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSavedOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Add a dose rule at the end of the medicine's rules, as a draft to try.",
+        "tags": [
+          "medicines"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/medicines/rules/{rule_id}": {
+      "put": {
+        "operationId": "medicines_api_change_rule",
+        "summary": "Change Rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "schema": {
+              "title": "Rule Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSavedOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change a dose rule. A live rule whose behaviour changes goes back to draft.",
+        "tags": [
+          "medicines"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "medicines_api_delete_rule",
+        "summary": "Delete Rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "schema": {
+              "title": "Rule Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Delete a dose rule. Visits keep the doses they were given.",
+        "tags": [
+          "medicines"
+        ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/medicines/drugs/{drug_id}/rule-order": {
+      "put": {
+        "operationId": "medicines_api_order_rules",
+        "summary": "Order Rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "drug_id",
+            "schema": {
+              "title": "Drug Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrugDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Put the medicine's rules in a new order. A live rule that moves goes back to draft:\nthe first rule that fits decides, so the order is part of what a rule does.",
+        "tags": [
+          "medicines"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
     "/api/catalogue/tests": {
       "get": {
         "operationId": "catalogue_api_list_tests",
@@ -2011,10 +2553,46 @@
             }
           }
         },
-        "description": "The clinic's tests. Visits offer the active ones. Kept in the admin panel for now.",
+        "description": "The clinic's tests. Visits offer the active ones.",
         "tags": [
           "catalogue"
         ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "catalogue_api_add_test",
+        "summary": "Add Test",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabTestOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Add a test to the clinic's list.",
+        "tags": [
+          "catalogue"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueItemIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -2054,10 +2632,142 @@
             }
           }
         },
-        "description": "The clinic's procedures. Visits offer the active ones. Kept in the admin panel for now.",
+        "description": "The clinic's procedures. Visits offer the active ones.",
         "tags": [
           "catalogue"
         ],
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "catalogue_api_add_procedure",
+        "summary": "Add Procedure",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Add a procedure to the clinic's list.",
+        "tags": [
+          "catalogue"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/catalogue/tests/{item_id}": {
+      "put": {
+        "operationId": "catalogue_api_change_test",
+        "summary": "Change Test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabTestOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change a test, its price, or turn it off. Visits keep what they ordered.",
+        "tags": [
+          "catalogue"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueItemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "RoleAuth": []
+          }
+        ]
+      }
+    },
+    "/api/catalogue/procedures/{item_id}": {
+      "put": {
+        "operationId": "catalogue_api_change_procedure",
+        "summary": "Change Procedure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcedureOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change a procedure, its price, or turn it off. Visits keep what they ordered.",
+        "tags": [
+          "catalogue"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueItemIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "RoleAuth": []
@@ -3577,6 +4287,24 @@
   },
   "components": {
     "schemas": {
+      "HealthOut": {
+        "properties": {
+          "database": {
+            "title": "Database",
+            "type": "boolean"
+          },
+          "redis": {
+            "title": "Redis",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "database",
+          "redis"
+        ],
+        "title": "HealthOut",
+        "type": "object"
+      },
       "ClinicOut": {
         "properties": {
           "name": {
@@ -4299,6 +5027,202 @@
           "role"
         ],
         "title": "StaffOut",
+        "type": "object"
+      },
+      "OpdWindow": {
+        "properties": {
+          "start": {
+            "format": "time",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "time",
+            "title": "End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "OpdWindow",
+        "type": "object"
+      },
+      "QueueSettingsIO": {
+        "description": "OPD hours, token resets and the patient form (requirements §1).",
+        "properties": {
+          "opd_hours": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/OpdWindow"
+              },
+              "type": "array"
+            },
+            "title": "Opd Hours",
+            "type": "object"
+          },
+          "reset_times": {
+            "items": {
+              "format": "time",
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Reset Times",
+            "type": "array"
+          },
+          "walk_ins_only_in_opd_hours": {
+            "title": "Walk Ins Only In Opd Hours",
+            "type": "boolean"
+          },
+          "patient_status_page": {
+            "title": "Patient Status Page",
+            "type": "boolean"
+          },
+          "phone_required": {
+            "title": "Phone Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "opd_hours",
+          "walk_ins_only_in_opd_hours",
+          "patient_status_page",
+          "phone_required"
+        ],
+        "title": "QueueSettingsIO",
+        "type": "object"
+      },
+      "ExtraFieldSettings": {
+        "description": "Fields stored on the patient's record, and fields recorded at each visit.",
+        "properties": {
+          "patient": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDef"
+            },
+            "title": "Patient",
+            "type": "array"
+          },
+          "visit": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDef"
+            },
+            "title": "Visit",
+            "type": "array"
+          }
+        },
+        "title": "ExtraFieldSettings",
+        "type": "object"
+      },
+      "ListSettings": {
+        "description": "Short lists that the visit screen picks from. Typing something else always works.",
+        "properties": {
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionDef"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "symptoms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symptoms",
+            "type": "array"
+          },
+          "family_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Family Conditions",
+            "type": "array"
+          }
+        },
+        "title": "ListSettings",
+        "type": "object"
+      },
+      "MedicineSettingsIO": {
+        "properties": {
+          "banned_combination_warning": {
+            "title": "Banned Combination Warning",
+            "type": "boolean"
+          },
+          "sample_patients": {
+            "items": {
+              "$ref": "#/components/schemas/SamplePatient"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Sample Patients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "banned_combination_warning",
+          "sample_patients"
+        ],
+        "title": "MedicineSettingsIO",
+        "type": "object"
+      },
+      "SamplePatient": {
+        "description": "A made-up patient that dose rules are tried on before they go live (D-0001).",
+        "properties": {
+          "label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "age_years": {
+            "maximum": 120,
+            "minimum": 0,
+            "title": "Age Years",
+            "type": "integer"
+          },
+          "age_months": {
+            "default": 0,
+            "maximum": 11,
+            "minimum": 0,
+            "title": "Age Months",
+            "type": "integer"
+          },
+          "gender": {
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 300,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "age_years",
+          "gender"
+        ],
+        "title": "SamplePatient",
         "type": "object"
       },
       "OpdWindowOut": {
@@ -6896,6 +7820,44 @@
             "title": "Then",
             "type": "string"
           },
+          "dose_text": {
+            "title": "Dose Text",
+            "type": "string"
+          },
+          "mg_per_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mg Per Kg"
+          },
+          "max_mg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Mg"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
+          },
           "note": {
             "title": "Note",
             "type": "string"
@@ -6917,6 +7879,12 @@
           "conditions",
           "when",
           "then",
+          "dose_text",
+          "mg_per_kg",
+          "max_mg",
+          "frequency",
+          "duration",
+          "warning",
           "note",
           "updated_at",
           "problem"
@@ -6924,64 +7892,130 @@
         "title": "RuleOut",
         "type": "object"
       },
-      "SamplePatient": {
-        "description": "A made-up patient that dose rules are tried on before they go live (D-0001).",
+      "DrugIn": {
+        "description": "A medicine as the doctor fills it in on the Medicines screen (slice 10).",
         "properties": {
-          "label": {
-            "maxLength": 60,
+          "name": {
+            "maxLength": 200,
             "minLength": 1,
-            "title": "Label",
+            "title": "Name",
             "type": "string"
           },
-          "age_years": {
-            "maximum": 120,
-            "minimum": 0,
-            "title": "Age Years",
-            "type": "integer"
-          },
-          "age_months": {
-            "default": 0,
-            "maximum": 11,
-            "minimum": 0,
-            "title": "Age Months",
-            "type": "integer"
-          },
-          "gender": {
+          "form": {
+            "default": "tablet",
             "enum": [
-              "male",
-              "female",
+              "tablet",
+              "capsule",
+              "syrup",
+              "drops",
+              "injection",
+              "inhaler",
+              "cream",
+              "sachet",
               "other"
             ],
-            "title": "Gender",
+            "title": "Form",
             "type": "string"
           },
-          "weight_kg": {
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/Ingredient"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Ingredients",
+            "type": "array"
+          },
+          "dose_unit": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Dose Unit",
+            "type": "string"
+          },
+          "mg_per_unit": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0,
-                "maximum": 300,
+                "exclusiveMinimum": 0.0,
                 "type": "number"
+              },
+              {
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Weight Kg"
+            "title": "Mg Per Unit"
           },
-          "conditions": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Conditions",
-            "type": "array"
+          "round_to": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0.5",
+            "title": "Round To"
+          },
+          "dose": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Dose",
+            "type": "string"
+          },
+          "frequency": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "timing": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Timing",
+            "type": "string"
+          },
+          "duration": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Duration",
+            "type": "string"
+          },
+          "precautions": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Precautions",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
           }
         },
         "required": [
-          "label",
-          "age_years",
-          "gender"
+          "name",
+          "ingredients"
         ],
-        "title": "SamplePatient",
+        "title": "DrugIn",
         "type": "object"
       },
       "SuggestionOut": {
@@ -7126,6 +8160,270 @@
         "title": "Status",
         "type": "string"
       },
+      "RuleSavedOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "conditions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          },
+          "then": {
+            "title": "Then",
+            "type": "string"
+          },
+          "dose_text": {
+            "title": "Dose Text",
+            "type": "string"
+          },
+          "mg_per_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mg Per Kg"
+          },
+          "max_mg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Mg"
+          },
+          "frequency": {
+            "title": "Frequency",
+            "type": "string"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          },
+          "back_to_draft": {
+            "title": "Back To Draft",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "status",
+          "conditions",
+          "when",
+          "then",
+          "dose_text",
+          "mg_per_kg",
+          "max_mg",
+          "frequency",
+          "duration",
+          "warning",
+          "note",
+          "updated_at",
+          "problem",
+          "back_to_draft"
+        ],
+        "title": "RuleSavedOut",
+        "type": "object"
+      },
+      "RuleCondition": {
+        "description": "One condition of a rule.\n\n`field` is one of:\n- \"age_years\" or \"age_months\": the patient's completed age on the visit's date\n- \"gender\": \"male\", \"female\" or \"other\"\n- \"condition\": an ongoing special condition, by its key on the clinic's list\n- \"visit.<key>\" or \"patient.<key>\": one of the clinic's fields. A number\n  with units is compared in the condition's `unit`, after converting.",
+        "properties": {
+          "field": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "op": {
+            "anyOf": [
+              {
+                "enum": [
+                  "<",
+                  "<=",
+                  ">",
+                  ">=",
+                  "=",
+                  "!="
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "is",
+                  "is_not",
+                  "has",
+                  "has_not"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Op"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "op",
+          "value"
+        ],
+        "title": "RuleCondition",
+        "type": "object"
+      },
+      "RuleIn": {
+        "description": "A dose rule as the doctor fills it in. Saving it puts it in draft (D-0012).",
+        "properties": {
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/RuleCondition"
+            },
+            "maxItems": 10,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "dose_text": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Dose Text",
+            "type": "string"
+          },
+          "mg_per_kg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mg Per Kg"
+          },
+          "max_mg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Mg"
+          },
+          "frequency": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "duration": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Duration",
+            "type": "string"
+          },
+          "warning": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Warning",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "RuleIn",
+        "type": "object"
+      },
+      "RuleOrderIn": {
+        "properties": {
+          "rule_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rule Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_ids"
+        ],
+        "title": "RuleOrderIn",
+        "type": "object"
+      },
       "LabTestOut": {
         "properties": {
           "id": {
@@ -7164,6 +8462,47 @@
           "is_active"
         ],
         "title": "LabTestOut",
+        "type": "object"
+      },
+      "CatalogueItemIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "instructions": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CatalogueItemIn",
         "type": "object"
       },
       "ProcedureOut": {

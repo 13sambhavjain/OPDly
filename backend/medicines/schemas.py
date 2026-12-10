@@ -1,12 +1,13 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from ninja import Field, Schema
 
 from clinics.settings_schema import ClinicSettings, SamplePatient
 
 from .models import DoseRule, Drug
-from .rules import Ingredient, Suggestion, check_rule, describe_rule
+from .rules import Ingredient, RuleCondition, Suggestion, check_rule, describe_rule
 from .services import banned_warning
 
 
@@ -65,6 +66,13 @@ class RuleOut(Schema):
     # The rule in words: "If age under 12 years", "15 mg/kg, at most 500 mg".
     when: str
     then: str
+    # As stored, for changing the rule.
+    dose_text: str
+    mg_per_kg: float | None
+    max_mg: float | None
+    frequency: str
+    duration: str
+    warning: str
     note: str
     updated_at: datetime
     # Set when the rule no longer fits the clinic's fields or the medicine,
@@ -86,6 +94,12 @@ def rule_out(rule: DoseRule, settings: ClinicSettings) -> RuleOut:
         conditions=rule.conditions,
         when=when,
         then=then,
+        dose_text=rule.dose_text,
+        mg_per_kg=rule.mg_per_kg,
+        max_mg=rule.max_mg,
+        frequency=rule.frequency,
+        duration=rule.duration,
+        warning=rule.warning,
         note=rule.note,
         updated_at=rule.updated_at,
         problem=problem,
@@ -127,3 +141,51 @@ class TryOut(Schema):
 
 class RuleStatusIn(Schema):
     status: DoseRule.Status
+
+
+DrugForm = Literal[
+    "tablet", "capsule", "syrup", "drops", "injection", "inhaler", "cream", "sachet", "other"
+]
+
+
+class DrugIn(Schema):
+    """A medicine as the doctor fills it in on the Medicines screen (slice 10)."""
+
+    name: str = Field(min_length=1, max_length=200)
+    form: DrugForm = "tablet"
+    # Generic names with strengths. Two or more make a combination.
+    ingredients: list[Ingredient] = Field(min_length=1, max_length=10)
+    dose_unit: str = Field(default="", max_length=20)
+    # For per-kg rules: mg of the dosing ingredient in one dose unit.
+    mg_per_unit: Decimal | None = Field(default=None, gt=0, max_digits=9, decimal_places=3)
+    round_to: Decimal = Field(default=Decimal("0.5"), gt=0, max_digits=6, decimal_places=3)
+    dose: str = Field(default="", max_length=100)
+    frequency: str = Field(default="", max_length=100)
+    timing: str = Field(default="", max_length=100)
+    duration: str = Field(default="", max_length=100)
+    precautions: str = Field(default="", max_length=300)
+    price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    is_active: bool = True
+
+
+class RuleIn(Schema):
+    """A dose rule as the doctor fills it in. Saving it puts it in draft (D-0012)."""
+
+    conditions: list[RuleCondition] = Field(default_factory=list, max_length=10)
+    dose_text: str = Field(default="", max_length=100)
+    mg_per_kg: Decimal | None = Field(default=None, gt=0, max_digits=9, decimal_places=3)
+    max_mg: Decimal | None = Field(default=None, gt=0, max_digits=9, decimal_places=3)
+    frequency: str = Field(default="", max_length=100)
+    duration: str = Field(default="", max_length=100)
+    warning: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=300)
+
+
+class RuleOrderIn(Schema):
+    # Every rule of the medicine, in the order they are read.
+    rule_ids: list[int]
+
+
+class RuleSavedOut(RuleOut):
+    # A live rule that was changed goes back to draft, to be tried again.
+    back_to_draft: bool

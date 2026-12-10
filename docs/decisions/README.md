@@ -24,3 +24,5 @@ An accepted decision is never rewritten. A newer decision supersedes it, and the
 | [D-0016](0016-live-updates.md) | Live updates and editing a section | 2026-11-09 | proposed |
 | [D-0017](0017-scans-and-extraction.md) | Scans, fill from text and the extraction service | 2026-11-25 | proposed |
 | [D-0018](0018-activity-log.md) | The activity log | 2026-11-26 | proposed |
+| [D-0019](0019-settings-screens.md) | Settings screens | 2026-12-06 | proposed |
+| [D-0020](0020-hosting.md) | Hosting | 2026-12-06 | proposed |

@@ -46,12 +46,42 @@ SETTINGS_PARTS = {
     "billing": "billing",
     "printing": "printing",
     "assist": "automatic help",
+    "queue": "the queue",
+    "patient_form": "the patient form",
+    "extra_fields": "fields",
+    "lists": "lists",
+    "medicines": "medicines",
 }
 SETTINGS_LABELS = {
     "nurses_see_cost": "Nurses see the cost",
     "consultation_fee": "Consultation fee",
     "header_lines": "Lines under the clinic's name",
     "footer": "Footer",
+    "reset_times": "Token numbers restart",
+    "walk_ins_only_in_opd_hours": "Walk-ins only in OPD hours",
+    "patient_status_page": "Patients' status page",
+    "phone_required": "Phone number required",
+    "patient": "Patient fields",
+    "visit": "Visit fields",
+    "conditions": "Special conditions",
+    "symptoms": "Symptoms",
+    "family_conditions": "Family history conditions",
+    "banned_combination_warning": "Banned combination warning",
+    "mg_per_unit": "mg per dose unit",
+    "sample_patients": "Sample patients",
+    "price": "Price",
+    "is_active": "In use",
+    "instructions": "Instructions",
+    "name": "Name",
+}
+DAYS = {
+    "mon": "Monday",
+    "tue": "Tuesday",
+    "wed": "Wednesday",
+    "thu": "Thursday",
+    "fri": "Friday",
+    "sat": "Saturday",
+    "sun": "Sunday",
 }
 for model in (PermissionSettings, AssistSettings):
     SETTINGS_LABELS |= {k: f.description or k for k, f in model.model_fields.items()}
@@ -285,6 +315,30 @@ def describe(entry: dict, found: Lookups) -> tuple[str, list[str]]:
                 text = f"Made a dose rule of {d['drug']} live"
             else:
                 text = f"Put a dose rule of {d['drug']} back to {d['status']}"
+        case "drug_saved":
+            verb = "Added the medicine" if d.get("new") else "Changed the medicine"
+            text = f"{verb} {d['drug']}"
+            lines += [_setting(key, value) for key, value in sorted(d.get("changed", {}).items())]
+            if d.get("to_draft"):
+                lines.append(f"Its strength changed: {_rules(d['to_draft'])} back to draft")
+        case "rule_saved":
+            if d.get("new"):
+                text = f"Added a dose rule to {d['drug']}, as a draft"
+            elif d.get("to_draft"):
+                text = f"Changed a live dose rule of {d['drug']}: back to draft"
+            else:
+                text = f"Changed a dose rule of {d['drug']}"
+        case "rule_deleted":
+            kind = "live dose rule" if d.get("was_live") else "dose rule"
+            text = f"Deleted a {kind} of {d['drug']}"
+        case "rules_reordered":
+            text = f"Put the dose rules of {d['drug']} in a new order"
+            if d.get("to_draft"):
+                lines.append(f"{_rules(d['to_draft']).capitalize()} back to draft")
+        case "item_saved":
+            verb = "Added the" if d.get("new") else "Changed the"
+            text = f"{verb} {d['kind']} {d['name']}"
+            lines += [_setting(key, value) for key, value in sorted(d.get("changed", {}).items())]
         case "set_saved":
             verb = "Made" if d.get("new") else "Changed"
             text = f"{verb} the prescription set {d['name']}"
@@ -322,15 +376,21 @@ def _printed(d: dict) -> str:
     return f"{verb} {what}"
 
 
+def _rules(count: int) -> str:
+    return "1 live rule" if count == 1 else f"{count} live rules"
+
+
 def _setting(key: str, value) -> str:
     if key.startswith("patient_copy."):
         part = COPY_PARTS.get(key.removeprefix("patient_copy."), key)
         return f"Patient's copy shows {part}: {'yes' if value else 'no'}"
+    if key.startswith("opd_hours."):
+        return f"OPD hours on {DAYS.get(key.removeprefix('opd_hours.'), key)}: changed"
     label = SETTINGS_LABELS.get(key, key.replace("_", " ").capitalize())
     if isinstance(value, bool):
         return f"{label}: {'on' if value else 'off'}"
     if value is None:
         return f"{label}: none"
-    if key == "consultation_fee":
+    if key in ("consultation_fee", "price"):
         return f"{label}: {money(value)}"
     return f"{label}: {value}"
